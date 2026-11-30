@@ -4859,6 +4859,7 @@
     put(els.body, ...view);
     put(els.actions, ...renderActions());
     if (cfg.lang === 'en') translateTree(root);
+    document.documentElement.dataset.laLang = cfg.lang || 'vi';     // 0.9.13: script công cụ 3D dùng chung ngôn ngữ
   }
 
 

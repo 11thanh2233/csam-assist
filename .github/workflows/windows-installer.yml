@@ -45,6 +45,8 @@ jobs:
           node tests/desktop_control_smoke.cjs
           node tests/userscript_smoke_v3.cjs
           node tests/userscript_i18n_smoke.cjs
+          node tests/userscript_3d_logic_check.cjs
+          node tests/tools3d_check.cjs
 
   crossplatform:
     # Bản desktop chạy từ mã nguồn trên macOS / Linux (chưa có bộ cài .dmg / .AppImage)

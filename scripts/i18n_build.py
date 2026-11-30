@@ -24,6 +24,7 @@ ENGINE = ROOT / "backend" / "i18n" / "i18n.js"
 TARGETS = {
     "userscript/sam3-cvat-assist.user.js": ("userscript/sam3-cvat-assist.user.js",),
     "desktop/ui/control.html": ("desktop/ui/control.html",),
+    "userscript/tools-3d.user.js": ("userscript/tools-3d.user.js",),
 }
 MARK = re.compile(r"(?P<head>[ \t]*// <i18n-catalog>[^\n]*\n)(?P<body>.*?)(?P<tail>[ \t]*// </i18n-catalog>)", re.S)
 

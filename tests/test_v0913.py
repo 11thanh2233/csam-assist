@@ -152,3 +152,9 @@ def test_memory_record_key_dedupes(tmp_path):
     m.record("p", [item])
     m.record("p", [item])
     assert m.load("p")["values"]["camera|value"] == {"fisheye_left": 1}, "mở lại job: không đếm trùng"
+
+
+def test_tools_3d_script_served(client):
+    r = client.get("/tools-3d.user.js")
+    assert r.status_code == 200 and "@name         Label Assist 3D tools" in r.text and "@grant        none" in r.text
+    assert "/tools-3d.user.js" in client.get("/").text

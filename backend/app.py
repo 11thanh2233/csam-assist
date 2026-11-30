@@ -2602,6 +2602,15 @@ def userscript() -> PlainTextResponse:
     )
 
 
+@app.get("/tools-3d.user.js", response_class=PlainTextResponse)
+def userscript_tools_3d() -> PlainTextResponse:
+    """0.9.13: script công cụ thao tác cho job 3D (cài thêm vào Tampermonkey; app desktop tự chạy kèm panel)."""
+    path = settings.userscript_path.with_name("tools-3d.user.js")
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Không tìm thấy file userscript.")
+    return PlainTextResponse(path.read_text(encoding="utf-8"), media_type="text/javascript; charset=utf-8")
+
+
 LOGO_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><rect width="28" height="28" rx="7" fill="#2F6BFF"/>'
             '<path d="M19 8H10l-2 3 2 3h8l2 3-2 3H9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" '
             'stroke-linejoin="round"/><g fill="#fff"><circle cx="19" cy="8" r="1.7"/><circle cx="8" cy="11" r="1.7"/>'
@@ -2623,5 +2632,6 @@ def index() -> str:
 <h1>Label Assist</h1>
 <p>Backend đang chạy. Engine: <b>{engine}</b>, thiết bị: <b>{device}</b>, phiên bản {__version__}.</p>
 <p><a href="/sam3-cvat-assist.user.js">Cài userscript vào Tampermonkey</a></p>
+<p><a href="/tools-3d.user.js">Cài thêm công cụ 3D (job point cloud)</a></p>
 <p>Sau khi cài, mở một job trên trang gán nhãn. Panel "Label Assist" hiện ở góc phải màn hình.</p>
 </body></html>""")

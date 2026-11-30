@@ -72,6 +72,9 @@ class DesktopApp:
                               setup_mode=setup_mode)
         self.shim = (self.paths.app / "desktop" / "shim.js").read_text(encoding="utf-8")
         self.userscript = (self.paths.app / "userscript" / "sam3-cvat-assist.user.js").read_text(encoding="utf-8")
+        tools = self.paths.app / "userscript" / "tools-3d.user.js"     # 0.9.13: công cụ 3D chạy cùng panel
+        if tools.exists():
+            self.userscript += "\n" + tools.read_text(encoding="utf-8")
         self.store = Store(self.paths.store)
 
     # ------------------------------------------------------------ windows ---

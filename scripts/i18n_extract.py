@@ -24,7 +24,7 @@ CATALOG = ROOT / "backend" / "i18n" / "en.json"
 VI = re.compile(r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]", re.I)
 LOG_METHODS = {"debug", "info", "warning", "error", "exception", "critical"}
 PY_DIRS = ["backend", "desktop"]
-JS_FILES = ["userscript/sam3-cvat-assist.user.js", "desktop/shim.js", "desktop/ui/control.html"]
+JS_FILES = ["userscript/sam3-cvat-assist.user.js", "userscript/tools-3d.user.js", "desktop/shim.js", "desktop/ui/control.html"]
 # Dữ liệu đi kèm tool có chữ hiện cho người dùng (tên profile, mẫu luật của guideline)
 YAML_GLOBS = ["profiles/*.yaml", "guideline_library/knowledge.yaml"]
 

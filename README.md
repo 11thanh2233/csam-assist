@@ -271,6 +271,23 @@ Sau đó tải lại trang job. Không cần đổi gì ở backend. Tool dùng 
 
 Ghi nhầm? Nút **Hoàn tác** ở thanh Ghi xoá đúng các shape của lần ghi cuối.
 
+### Tag & thuộc tính (0.9.13)
+
+Mục **Tag & thuộc tính** ở tab Gợi ý rà các nhãn **đã có** (bạn tự vẽ hoặc tool ghi trước đó), độc lập với việc vẽ nhãn:
+**Rà frame này** / **Rà cả job** → Claude xem ảnh (cả ảnh phóng to của vật nhỏ) và đề xuất giá trị mới cho tag của frame và
+thuộc tính của từng nhãn (vd `glasses`, `gaze_zone`, `whose`, `side`). Chỉ hiện các giá trị khác với hiện tại; tick những gì
+đồng ý rồi **Ghi**. Tool không vẽ thêm, không xoá nhãn. Tag đã có trên frame được **cập nhật** (không tạo tag trùng).
+Không bật Claude thì chỉ tag được đoán (đo ảnh + điều đã học), thuộc tính không được rà.
+
+### Công cụ 3D (0.9.13)
+
+`userscript/tools-3d.user.js` gộp ba extension hỗ trợ job 3D vào một bảng nổi **Công cụ 3D**: cỡ / độ sáng điểm, màu điểm
+(gốc / trắng / theo độ cao), vòng khoảng cách 30/40/50 m, khoá chọn khi rê chuột, kéo cạnh cuboid ở Top/Side/Front, cuboid mới
+tự đặt xuống đất, đặt cuboid đang chọn xuống đất, xoay hướng 180° / ±90° giữ khung (Alt+R, Alt+T, Alt+Shift+T, cả track hoặc
+một frame), đổi Shape ↔ Track, chỉ giữ điểm quanh cuboid, copy mọi cuboid sang frame khác, tô tên camera đang nhìn, chế độ bay (Z).
+App desktop tự chạy kèm panel; dùng Tampermonkey thì cài thêm từ `http://127.0.0.1:8765/tools-3d.user.js`.
+Các nút sửa cuboid sửa annotation như thao tác tay: **Ctrl+S** để lưu, **Ctrl+Z** để hoàn tác.
+
 ### Tab Label
 
 Danh sách label lấy từ task CVAT. Mỗi label có: bật/tắt, loại shape, prompt, ngưỡng tin cậy.
