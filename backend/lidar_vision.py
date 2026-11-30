@@ -243,7 +243,8 @@ def _box_iou(a: list[float], b: list[float]) -> float:
 
 
 # -------------------------------------------------- 3D-to-2D verification ---
-_VERDICT_RANK = {"confirmed": 3, "unknown": 2, "partial": 1, "none": 0}
+# unseen (0.9.14): không camera nào chiếu tới hướng đó / thiếu ảnh — không phải bằng chứng là rác
+_VERDICT_RANK = {"confirmed": 3, "unknown": 2, "partial": 1, "none": 0, "unseen": -1}
 
 
 def verify(vision, images: list[tuple[str, np.ndarray]], objects: list[dict], rig: dict,
@@ -278,12 +279,12 @@ def verify(vision, images: list[tuple[str, np.ndarray]], objects: list[dict], ri
     for o in objects:
         p = camera_rig.project(o["center"], o["size"], list(cams.values()), offset)
         if p is None:
-            out["results"][o["id"]] = {"verdict": "none", "score": 0.0, "iou": 0.0, "camera": None, "u": None}
+            out["results"][o["id"]] = {"verdict": "unseen", "score": 0.0, "iou": 0.0, "camera": None, "u": None}
             continue
         name = p["camera"]
         img = imgs.get(name)
         if img is None:
-            out["results"][o["id"]] = {"verdict": "none", "score": 0.0, "iou": 0.0, "camera": name, "u": p["u"]}
+            out["results"][o["id"]] = {"verdict": "unseen", "score": 0.0, "iou": 0.0, "camera": name, "u": p["u"]}
             continue
         h, w = img.shape[:2]
         band = 0.3 * h                                        # dải dọc quanh tầm mắt: đủ rộng cho mọi cỡ vật

@@ -366,7 +366,7 @@ def test_fisheye_like_two_dark_corners():
     assert "value" in got["review"], "fisheye mà không biết hướng: để bạn chọn, không ghi 'front'"
     got = T.suggest(img, [cfg], guess=lambda label, attr: ("fisheye_left", "mvl"))[0]
     assert got["attributes"]["value"] == "fisheye_left" and "mvl" in got["notes"]["value"]
-    assert T.suggest(np.full((480, 640, 3), 140, np.uint8), [cfg])[0]["attributes"]["value"] == "front"
+    assert "value" in T.suggest(np.full((480, 640, 3), 140, np.uint8), [cfg])[0]["review"], "0.9.14: không đoán front khi task có fisheye"
 
 
 # ---------------------------------------------------------------- tracking ---
@@ -428,7 +428,7 @@ def test_sam3_half_precision_choice():
     e.device = "cpu"
     assert e._pick_dtype(Torch) == "f32", "CPU luôn fp32"
     e.device, e._requested_dtype = "cuda", "float32"
-    assert e._pick_dtype(Torch) == "f32", "model_DTYPE=float32 để về như cũ"
+    assert e._pick_dtype(Torch) == "f32", "SAM3_DTYPE=float32 để về như cũ"
 
 
 def test_guide_notes_keep_visibility_rules():

@@ -478,6 +478,10 @@ def resolve_labels(profile: dict, cvat_labels: list[dict], overrides: Optional[d
                                   "input_type": a.get("input_type")} for a in label.get("attributes", [])],
             "note": note,
         }
+        if cfg["strategy"] is None and profile.get("auto_project") and entry is not None and "strategy" not in entry \
+                and role in ("object", "lane"):
+            from .autoprofile import shape_strategy   # 0.9.14: profile tạo trước đây thiếu cách dựng hình: đoán theo tên
+            cfg["strategy"] = shape_strategy(label["name"], shape, "")
         if shape == "skeleton":
             cfg.update(skeleton_config(entry or {}, label))
             if cfg.get("missing"):

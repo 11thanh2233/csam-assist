@@ -229,6 +229,7 @@ CVAT, Hiển thị), bật tắt bằng công tắc. API key, phím tắt và c�
 | `Alt+Enter` | Ghi rồi sang frame tiếp |
 | `Alt+Z` | Hoàn tác lần ghi gần nhất |
 | `Alt+P` | Ẩn hoặc hiện panel |
+| `Alt+M` | Ẩn hoặc hiện bảng Công cụ 3D (job 3D) |
 | giữ `Alt` + bấm lên ảnh | Tick đề xuất tại chỗ bấm |
 
 Đổi phím được trong **Cài đặt** của panel (nút bánh răng ở góc panel → **Nâng cao**).

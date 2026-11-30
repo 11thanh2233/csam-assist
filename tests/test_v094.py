@@ -206,7 +206,8 @@ def test_tag_rules_from_the_image():
     cam = {"label_id": 14, "name": "camera", "tag_rules": {"value": "camera"},
            "label_attributes": [{"name": "value", "values": ["front", "fisheye_front"]}]}
     assert "value" in T.suggest(fish, [cam])[0]["review"], "fisheye: hướng do người chọn"
-    assert T.suggest(color, [cam])[0]["attributes"]["value"] == "front"
+    # 0.9.14: task có giá trị fisheye: ảnh không viền tối cũng có thể là fisheye phủ kín khung -> để bạn chọn
+    assert "value" in T.suggest(color, [cam])[0]["review"]
 
 
 def test_light_color_and_fisheye_edge():

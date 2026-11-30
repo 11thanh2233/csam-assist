@@ -84,6 +84,9 @@ def _value(rule: str, values: list[str], image: np.ndarray, cache: dict) -> tupl
         if cache["fisheye"]:
             return None, "ảnh fisheye: chọn hướng camera"
         front = next((v for v in values if norm(v) in ("front", "camera front", "front camera")), None)
+        # 0.9.14: task có giá trị fisheye mà ảnh không có viền tối (fisheye phủ kín khung) thì không đoán 'front'
+        if any("fisheye" in norm(v) for v in values):
+            return None, "không chắc ảnh thường hay fisheye: chọn camera (hoặc bật Claude)"
         return front, ""
     if rule == "blocked":
         std = float(_gray(image[::4, ::4]).std())

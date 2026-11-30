@@ -13,6 +13,7 @@ Kết quả tầng 3 được lưu vào cấu hình job (`lidar3d[task].cameras`
 from __future__ import annotations
 
 import math
+import re
 from typing import Any, Callable, Optional
 
 from .lidar_assist import CAMERA_FOV, CAMERA_YAW, DEFAULT_FOV, camera_key
@@ -28,7 +29,9 @@ PRESETS: dict[str, dict[str, tuple[float, float]]] = {
               "left": (90.0, 75.0), "right": (-90.0, 75.0), "back": (180.0, 50.0),
               "back left": (140.0, 60.0), "back right": (-140.0, 60.0)},
 }
-PRESET_NAMES = {"nuscenes": "nuScenes (6 camera)", "kitti": "KITTI (4 camera)", "waymo": "Waymo (8 camera)"}
+# 0.9.14: tên camNN: hướng (độ, ngược chiều kim đồng hồ từ đầu xe); phiên cả job tự dò góc lệch và chiều trái / phải
+CAM_NN = {"cam01": 0.0, "cam03": 5.0, "cam06": 60.0, "cam07": -60.0, "cam05": 135.0, "cam08": -135.0, "cam09": 180.0}
+PRESET_NAMES = {"nuscenes": "nuScenes (6 camera)", "kitti": "KITTI (4 camera)", "waymo": "Waymo (8 camera)", "camnn": "camNN (theo tên cam01…)"}
 # tên khác của cùng một hướng, để khớp preset chặt hơn
 SIDE_ALIAS = {"left": "left", "right": "right", "trai": "left", "phai": "right"}
 TIER_NAMES = {"cvat": "theo dữ liệu trang gán nhãn", "calibration": "theo hiệu chỉnh của bạn", "preset": "theo bộ cảm biến chuẩn",
@@ -167,6 +170,15 @@ def build_rig(names: list[str], calib: Optional[dict] = None, meta: Optional[dic
             cams.append({"name": n, "yaw": yaw, "fov": fov, "source": "preset"})
         if len(cams) == len(names):
             return {"cameras": cams, "source": "preset", "preset": pid, "notes": notes}
+
+    # 0.9.14: bộ camera cam01..cam09 (bảng hướng lấy từ extension 3D đã gộp); tên không có trong bảng thì bỏ qua
+    nn = [(n, re.search(r"cam\d{2}", n.lower())) for n in names]
+    known = [(n, CAM_NN[m.group(0)]) for n, m in nn if m and m.group(0) in CAM_NN]
+    if known and all(m for _, m in nn):
+        if len(known) < len(names):
+            notes.append(f"Nhận ra {len(known)}/{len(names)} camera theo tên. Camera còn lại bị bỏ qua khi chiếu.")
+        return {"cameras": [{"name": n, "yaw": yaw, "fov": DEFAULT_FOV, "source": "preset"} for n, yaw in known],
+                "source": "preset", "preset": "camnn", "notes": notes}
 
     # cuối: đoán theo tên như 0.9.6
     for n in names:

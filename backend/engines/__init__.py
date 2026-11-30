@@ -49,6 +49,6 @@ def create_engine(settings: Settings) -> Engine:
 
     raise RuntimeError(
         "Không nạp được model. Chi tiết:\n  - "
-        + "\n  - ".join(errors or [f"model_ENGINE='{choice}' không hợp lệ"])
-        + "\nXem README mục 'Cài model'. Muốn chạy thử giao diện không cần model: model_ENGINE=mock"
+        + "\n  - ".join(errors or [f"SAM3_ENGINE='{choice}' không hợp lệ"])
+        + "\nXem README mục 'Cài SAM3'. Muốn chạy thử giao diện không cần model: SAM3_ENGINE=mock"
     )

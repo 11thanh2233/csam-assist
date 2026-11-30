@@ -106,6 +106,7 @@ Cách dùng lại:
 | Alt+Delete | Bỏ đề xuất đang chọn |
 | Alt+Z | Hoàn tác (bấm tiếp để lùi thêm, tối đa 20 lần ghi) |
 | Alt+P | Ẩn / hiện panel |
+| Alt+M | Ẩn / hiện Công cụ 3D |
 | Alt + bấm lên ảnh | Tick / bỏ tick đề xuất dưới con trỏ |
 
 Đổi phím ở **Cài đặt panel (nút bánh răng) → Nâng cao → Phím tắt**. Tool không cho đặt hai việc trùng một phím, cũng không cho dùng phím

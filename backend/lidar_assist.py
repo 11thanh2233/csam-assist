@@ -115,7 +115,7 @@ def engine_ready(engine) -> tuple[bool, str]:
         return False, "Backend chưa có engine model: bỏ qua bước đối chiếu ảnh camera."
     if hasattr(engine, "loaded") and not engine.loaded:
         return False, ("Model đang không giữ trong VRAM (đã nhả cho job 3D). Đối chiếu ảnh camera cần model đã nạp sẵn: "
-                       "mở một job 2D dùng model rồi quay lại, hoặc đặt model_IDLE_UNLOAD_MIN=0.")
+                       "mở một job 2D dùng model rồi quay lại, hoặc đặt SAM3_IDLE_UNLOAD_MIN=0.")
     return True, ""
 
 

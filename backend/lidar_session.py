@@ -253,6 +253,16 @@ def run_vision(sess: Session, vision, rig: dict, offset: Optional[float] = None,
     tracks = sess.track.get("tracks") or []
     todo = [t for t in tracks if not t.get("vision2d")][:max(1, int(limit))]
     allowed = {lidar_vision.COCO_FOR_3D[k] for k in sess.labels if k in lidar_vision.COCO_FOR_3D} or None
+    if not rig.get("cameras"):
+        for t in tracks:
+            t.setdefault("vision2d", {"verdict": "no_image"})
+        return {"session_id": sess.id, "skipped": "không biết camera nào nhìn hướng nào (tên camera lạ) — bỏ qua đối chiếu camera, vật không bị đẩy vào rổ Nghi rác", "remaining": 0, "done": dict(sess.done)}
+    if offset is None and rig.get("source") not in ("calibration", "cvat"):
+        offset = estimate_offset(sess, vision, rig, tracks, allowed)
+    if sess.rule.get("mirror_cams"):
+        rig = _mirrored(rig)
+    # hướng camera chỉ đoán (tên camera không nói hướng, dò không ra): 'không thấy gì' có thể do chiếu sai chỗ
+    weak = sess.rule.get("offset_source") == "default" and rig.get("source") == "guess"
     changed = 0
     for t in todo:
         if sess.cancelled:
@@ -273,11 +283,14 @@ def run_vision(sess: Session, vision, rig: dict, offset: Optional[float] = None,
                 best = dict(r, frame=int(f))
             if best and best["verdict"] == "confirmed":
                 break
-        if best is None:
+        if best is None or best["verdict"] == "unseen":
             t["vision2d"] = {"verdict": "no_image"}
         else:
             t["vision2d"] = best
-            if best["verdict"] == "none":
+            if best["verdict"] == "none" and weak:
+                t.setdefault("bucket_hint", "needs_review")
+                t.setdefault("notes", []).append("Chưa biết hướng camera nên ảnh không kiểm được vật này.")
+            elif best["verdict"] == "none":
                 t["bucket_hint"] = "suspected_noise"
                 t["checked"] = False
             elif best["verdict"] in ("unknown", "partial") and t.get("bucket_hint") != "suspected_noise":
@@ -289,7 +302,48 @@ def run_vision(sess: Session, vision, rig: dict, offset: Optional[float] = None,
             after(t.get("tid"))
     return {"session_id": sess.id, "checked": changed, "done": dict(sess.done),
             "remaining": max(0, len(tracks) - len([t for t in tracks if t.get("vision2d")])),
-            "cancelled": sess.cancelled}
+            "cancelled": sess.cancelled,
+            "camera": {"cameras": [c["name"] for c in rig.get("cameras") or []], "offset": offset or 0.0,
+                       "offset_source": sess.rule.get("offset_source") or ("calibration" if rig.get("source") in ("calibration", "cvat") else "panel")}}
+
+
+def _mirrored(rig: dict) -> dict:
+    return dict(rig, cameras=[dict(c, yaw=-c["yaw"]) for c in rig.get("cameras") or []])
+
+
+def estimate_offset(sess: Session, vision, rig: dict, tracks: list[dict], allowed, sample: int = 8) -> float:
+    """0.9.14: dò góc lệch giữa point cloud và camera cho cả phiên (như gợi ý từng frame): thử 4 góc trên vài track
+    rõ nhất, chọn góc có nhiều vật được ảnh xác nhận nhất. Trước đây phiên cả job luôn dùng 0°: camera lệch thì mọi
+    vật bị chiếu sai chỗ và rơi hết vào rổ Nghi rác. Kết quả lưu vào phiên, các lô sau dùng lại."""
+    from . import lidar_assist, lidar_vision
+
+    picks = []
+    for t in sorted(tracks, key=lambda x: -len(x.get("_obs") or {})):
+        frames = _frames_with_image(sess, t)
+        if frames:
+            o = t["_obs"][frames[0]]
+            picks.append((frames[0], {"id": 1, "center": o["center"], "size": o["size"], "cls": o.get("cls") or t.get("cls")}))
+        if len(picks) >= sample:
+            break
+    tries = []
+    for mirror in (False, True):        # bảng hướng camera có thể ngược chiều trái / phải
+        r_ = _mirrored(rig) if mirror else rig
+        for off in lidar_assist.OFFSETS:
+            n = 0
+            for f, obj in picks:
+                try:
+                    r = (lidar_vision.verify(vision, sess.contexts[int(f)], [obj], r_, off, allowed).get("results") or {}).get(1)
+                except Exception:  # noqa: BLE001 - một frame lỗi: bỏ qua khi dò
+                    r = None
+                n += bool(r and r["verdict"] == "confirmed")
+            tries.append((n, off, mirror))
+    tries.sort(key=lambda x: (-x[0], x[2]))
+    rival = max((n for n, off, _ in tries if off != tries[0][1]), default=0)    # bản lật của cùng góc không tính là đối thủ
+    if tries and tries[0][0] >= 2 and tries[0][0] > rival:
+        sess.rule.update(offset_deg=float(tries[0][1]), offset_source="estimated", mirror_cams=tries[0][2])
+    else:
+        sess.rule.update(offset_deg=0.0, offset_source="default")
+    return sess.rule["offset_deg"]
 
 
 def _llm_failed(r: dict) -> bool:

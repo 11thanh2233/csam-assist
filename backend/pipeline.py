@@ -617,7 +617,8 @@ def drivable(
     rule = rules.get("drivable") or {}
     road = np.zeros((height, width), bool)
     score = 0.0
-    for prompt in direct_cfg["prompts"]:
+    # 0.9.14: luôn tìm cả 'road': prompt theo tên label (vd 'drivable') thường không ra mặt đường
+    for prompt in dict.fromkeys(list(direct_cfg["prompts"]) + ["road"]):
         for inst in run_prompt(engine, state, prompt, direct_cfg["threshold"], direct_cfg["name"], warnings):
             road |= inst.mask.astype(bool)
             score = max(score, float(inst.score))

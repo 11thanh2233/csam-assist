@@ -474,7 +474,8 @@ def build(task_labels: list[dict], profiles: dict[str, dict], *, project: Option
                 if entry["shape"] == "polyline":
                     entry["polyline_mode"], entry["join_dashes"] = "centerline", True
                 # 0.9.5: cách dựng hình theo định nghĩa trong guideline (gộp vùng, mặt đường, mép đường), không theo tên label
-                strategy = hint.get("strategy") if hint.get("strategy") in STRATEGIES else None
+                # 0.9.14: Claude trả 'instance' không đè luật theo tên (drivable / curb...): trước đây làm mất cách dựng mặt đường
+                strategy = hint.get("strategy") if hint.get("strategy") in STRATEGIES and hint.get("strategy") != "instance" else None
                 strategy = strategy or shape_strategy(name, entry["shape"], str(hint.get("definition") or defs.get(norm(name)) or ""))
                 if strategy and strategy != "instance":
                     entry["strategy"] = strategy

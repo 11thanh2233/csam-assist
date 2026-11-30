@@ -123,7 +123,7 @@ async def lifespan(_: FastAPI):
     rt.wholebody = rt.res.register("wholebody", LazyEngine(lambda: create_wholebody(mock, settings.wholebody_model),
                                                            "pose toàn thân (RTMW)" if not mock else "pose toàn thân (giả lập)", 0))
     if settings.host not in ("127.0.0.1", "localhost") and not settings.api_key:
-        log.warning("Backend mở ra ngoài máy này nhưng chưa đặt model_API_KEY. Hãy đặt API key.")
+        log.warning("Backend mở ra ngoài máy này nhưng chưa đặt SAM3_API_KEY. Hãy đặt API key.")
     yield
     watcher.stop.set()
 
@@ -145,7 +145,7 @@ async def local_host_only(request, call_next):
             from fastapi.responses import PlainTextResponse
 
             return PlainTextResponse(tr(f"Host '{host}' không được phép. Mở backend bằng http://127.0.0.1:{settings.port} "
-                                        "hoặc đặt model_ALLOWED_HOSTS."), status_code=400)
+                                        "hoặc đặt SAM3_ALLOWED_HOSTS."), status_code=400)
     return await call_next(request)
 
 
@@ -525,7 +525,7 @@ def learn_forget(req: LearnForgetReq) -> dict:
 
 # ---------------------------------------------------- đầu nối Label Studio ---
 def require_ls_auth(authorization: str = Header(default=""), x_api_key: str = Header(default="")) -> None:
-    """Label Studio chỉ gửi được Basic auth: password = model_API_KEY (hoặc header X-API-Key như các endpoint khác)."""
+    """Label Studio chỉ gửi được Basic auth: password = SAM3_API_KEY (hoặc header X-API-Key như các endpoint khác)."""
     if not settings.api_key or x_api_key == settings.api_key:
         return
     if authorization.lower().startswith("basic "):
@@ -535,7 +535,7 @@ def require_ls_auth(authorization: str = Header(default=""), x_api_key: str = He
             password = ""
         if password == settings.api_key:
             return
-    raise HTTPException(status_code=401, detail="Sai hoặc thiếu key (Label Studio: Basic auth, password = model_API_KEY).")
+    raise HTTPException(status_code=401, detail="Sai hoặc thiếu key (Label Studio: Basic auth, password = SAM3_API_KEY).")
 
 
 class LsPredictReq(BaseModel):
