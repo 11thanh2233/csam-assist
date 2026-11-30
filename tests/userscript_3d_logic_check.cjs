@@ -29,7 +29,7 @@ function sourceOf(name) {
 
 const ctx = { console };
 vm.createContext(ctx);
-for (const name of ['lidarBuckets', 'bucketOrder', 'phaseText', 'trackNote']) {
+for (const name of ['lidarBuckets', 'bucketOrder', 'phaseText', 'trackNote', 'tracksShown']) {
   vm.runInContext(sourceOf(name), ctx, { filename: name });
 }
 
@@ -72,6 +72,12 @@ check('phaseText không ước lượng ngược', !/\d+\s*(giây|phút|s còn l
 
 // --- ghi chú tiếng Việt thay nhãn cờ kỹ thuật ---
 check('trackNote ưu tiên lý do của Claude', ctx.trackNote({ llm_reason: 'Pickup with open cargo bed' }) === 'Pickup with open cargo bed');
+check('trackNote chỉ lấy câu đầu lý do Claude', ctx.trackNote({ llm_reason: 'Car, not truck. Size 4.6x1.8 needs fixing.' }) === 'Car, not truck.');
+{
+  const ts = [{ tid: 1, bucket: 'suspected_noise' }, { tid: 2, bucket: 'suspected_noise', single: true }, { tid: 3, bucket: 'high_confidence', single: true }];
+  check('tracksShown lọc rổ × dạng', ctx.tracksShown(ts, 'noise', 'single').map((t) => t.tid).join() === '2'
+    && ctx.tracksShown(ts, 'all', 'track').map((t) => t.tid).join() === '1' && ctx.tracksShown(ts, 'all', 'all').length === 3);
+}
 check('trackNote dịch cờ LOW_VISIBILITY', ctx.trackNote({ flags: [{ code: 'LOW_VISIBILITY' }] }).includes('Ít điểm LiDAR'));
 check('trackNote không lộ mã cờ thô', !/LOW_VISIBILITY|ATTRIBUTE_CHECK|UNCERTAIN_CLASS/.test(
   ctx.trackNote({ flags: [{ code: 'LOW_VISIBILITY' }, { code: 'ATTRIBUTE_CHECK', message: 'Cụm điểm dính vật khác: x' }] })));

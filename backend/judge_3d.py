@@ -156,7 +156,7 @@ def build_track_prompt(tracks: list[dict], labels: dict[int, str], autoprofile: 
                      f"points={t.get('points', 0)} {moving} {occl} frames={t.get('start')}-{t.get('end')}")
     lines += ["", 'Return JSON: {"tracks": [{"id": number, "keep": true/false, "label": one of the task labels above, '
               '"heading_hint": "facing_away_from_camera|facing_towards_camera|facing_left|facing_right|unknown", '
-              '"confidence": "high|medium|low", "uncertain": true/false, "reason": "short reason"}]}. '
+              '"confidence": "high|medium|low", "uncertain": true/false, "reason": "verdict first, at most 12 words"}]}. '
               "Judge every track. Put fixed objects (poles, trees, buildings, parked containers, trash bins) under "
               "keep=false with reason."]
     return "\n".join(lines)
@@ -174,7 +174,7 @@ def build_audit_prompt(labels: dict[int, str], conflicts: list[dict]) -> str:
                          f"dist={math.hypot(c['center'][0], c['center'][1]):.0f}m issue={c.get('issue')} "
                          f"(class candidates: {', '.join(c.get('candidates') or ['?'])})")
     lines += ["", 'Return JSON: {"tracks": [{"id": number, "final_label": one of the task labels, '
-              '"bucket": "high_confidence|needs_review|suspected_noise", "reason": "short"}]}']
+              '"bucket": "high_confidence|needs_review|suspected_noise", "reason": "verdict first, at most 12 words"}]}']
     return "\n".join(lines)
 
 
