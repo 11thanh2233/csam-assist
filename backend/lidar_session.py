@@ -427,6 +427,39 @@ def singles(sess: Session) -> list[dict]:
     return out
 
 
+def _size_gap(a: list, b: list) -> float:
+    """Độ lệch tương đối lớn nhất giữa hai cỡ cuboid; dài/rộng so theo cạnh lớn/nhỏ (hướng cuboid không quan trọng)."""
+    x = sorted(map(float, a[:2]), reverse=True) + [float(a[2])]
+    y = sorted(map(float, b[:2]), reverse=True) + [float(b[2])]
+    return max(abs(p - q) / max(q, 0.1) for p, q in zip(x, y))
+
+
+def apply_size_habits(tracks: list[dict], habits: dict, tol: float = 0.25) -> int:
+    """0.9.13: so cỡ track với cỡ bạn hay đánh cho từng class (học từ cuboid của bạn). Lệch nhiều thì nhắc kèm cỡ gợi ý
+    (size_hint), giống class khác hơn thì nói rõ; track 'Tin cậy cao' mà lệch thì chuyển sang 'Cần xem'. Không tự đổi cuboid."""
+    from .profiles import norm
+
+    marked = 0
+    for t in tracks:
+        own = habits.get(norm(t.get("label_name") or ""))
+        if not own or len(t.get("size") or []) < 3:
+            continue
+        gap = _size_gap(t["size"], own["size"])
+        if gap <= tol:
+            continue
+        L, W, H = own["size"]
+        note = f"Khác cỡ bạn hay đánh cho {t['label_name']} ({L:.1f}×{W:.1f}×{H:.1f} m, từ {own['n']} cuboid)"
+        best = min(((c, _size_gap(t["size"], h["size"])) for c, h in habits.items()), key=lambda x: x[1])
+        if best[0] != norm(t.get("label_name") or "") and best[1] <= 0.15:
+            note += f"; cỡ giống {best[0]} hơn"
+        t.setdefault("notes", []).insert(0, note)
+        t["size_hint"] = own["size"]
+        if t.get("bucket") == "high_confidence":
+            t["bucket"] = "needs_review"
+        marked += 1
+    return marked
+
+
 def result(sess: Session, limit: Optional[int] = None, per_frame: bool = False) -> dict:
     """Kết quả gộp: tracks (kèm bucket + Claude sửa) + rổ đếm + cảnh báo, để panel hiển thị và ghi vào CVAT.
 

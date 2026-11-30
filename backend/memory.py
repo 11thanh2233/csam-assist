@@ -81,10 +81,17 @@ class ProjectMemory:
         new = 0
         with self.lock:
             data = self.load(profile_id)
+            seen = data.setdefault("seen", [])
             for it in items:
                 label = str(it.get("label") or "")
                 if not label:
                     continue
+                key = it.get("key")     # 0.9.13: mục đọc lại từ job (nhãn bạn sửa tay): đọc lại lần nữa không đếm trùng
+                if key:
+                    if key in seen:
+                        continue
+                    seen.append(str(key)[:200])
+                    del seen[:-5000]
                 final = {str(k): str(v) for k, v in (it.get("final") or {}).items() if v not in (None, "")}
                 tool = {str(k): str(v) for k, v in (it.get("tool") or {}).items() if v not in (None, "")}
                 where = str(it.get("where") or "")[:160]
@@ -227,6 +234,34 @@ class ProjectMemory:
             data["lidar_drops"] = [x for x in items if x["count"] > 0][-200:]
             self._save(profile_id, data)
             return {"drops": len(data["lidar_drops"])}
+
+    def record_lidar_sizes(self, profile_id: str, job_id: int, cuboids: list[dict]) -> dict:
+        """0.9.13: cỡ cuboid BẠN đã đánh trong một job (kể cả vẽ tay): lưu theo job (đọc lại job thì thay, không cộng dồn)."""
+        rows = [{"cls": str(c["cls"]), "size": [round(float(v), 2) for v in c["size"][:3]]} for c in cuboids or []
+                if c.get("cls") and len(c.get("size") or []) >= 3 and all(float(v) > 0.05 for v in c["size"][:3])]
+        with self.lock:
+            data = self.load(profile_id)
+            jobs = data.setdefault("lidar_sizes", {})
+            jobs.pop(str(job_id), None)
+            if rows:
+                jobs[str(job_id)] = {"at": time.time(), "rows": rows[:400]}
+            for k in sorted(jobs, key=lambda k: jobs[k]["at"])[:-40]:      # giữ 40 job gần nhất
+                jobs.pop(k)
+            self._save(profile_id, data)
+        return self.lidar_sizes(profile_id)
+
+    def lidar_sizes(self, profile_id: str, min_n: int = 5) -> dict:
+        """Cỡ bạn hay đánh theo class: trung vị dài/rộng/cao, chỉ class có đủ min_n cuboid."""
+        per: dict[str, list] = {}
+        for job in (self.load(profile_id).get("lidar_sizes") or {}).values():
+            for r in job["rows"]:
+                per.setdefault(r["cls"], []).append(r["size"])
+        out = {}
+        for cls, sizes in per.items():
+            if len(sizes) >= min_n:
+                med = [round(float(sorted(s[i] for s in sizes)[len(sizes) // 2]), 2) for i in range(3)]
+                out[cls] = {"size": med, "n": len(sizes)}
+        return out
 
     def lidar_drops(self, profile_id: str) -> list[dict]:
         return self.load(profile_id).get("lidar_drops") or []

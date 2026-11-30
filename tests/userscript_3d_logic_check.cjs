@@ -29,7 +29,7 @@ function sourceOf(name) {
 
 const ctx = { console };
 vm.createContext(ctx);
-for (const name of ['lidarBuckets', 'bucketOrder', 'phaseText', 'trackNote', 'tracksShown']) {
+for (const name of ['lidarBuckets', 'bucketOrder', 'phaseText', 'trackNote', 'tracksShown', 'attrNamed', 'specValues']) {
   vm.runInContext(sourceOf(name), ctx, { filename: name });
 }
 
@@ -77,6 +77,13 @@ check('trackNote chỉ lấy câu đầu lý do Claude', ctx.trackNote({ llm_rea
   const ts = [{ tid: 1, bucket: 'suspected_noise' }, { tid: 2, bucket: 'suspected_noise', single: true }, { tid: 3, bucket: 'high_confidence', single: true }];
   check('tracksShown lọc rổ × dạng', ctx.tracksShown(ts, 'noise', 'single').map((t) => t.tid).join() === '2'
     && ctx.tracksShown(ts, 'all', 'track').map((t) => t.tid).join() === '1' && ctx.tracksShown(ts, 'all', 'all').length === 3);
+}
+{
+  const label = { attributes: [{ id: 7, name: 'glasses', values: ['none', 'sunglasses'], default_value: 'none' }, { id: 8, name: 'side', values: ['left', 'right'] }] };
+  const named = ctx.attrNamed(label, [{ spec_id: 7, value: 'sunglasses' }, { spec_id: 99, value: 'x' }]);
+  check('attrNamed đổi spec_id ra tên, bỏ spec lạ', JSON.stringify(named) === JSON.stringify({ glasses: 'sunglasses' }));
+  const spec = ctx.specValues(label, { glasses: 'sunglasses' });
+  check('specValues giữ đủ mọi thuộc tính, thiếu thì lấy mặc định', JSON.stringify(spec) === JSON.stringify([{ spec_id: 7, value: 'sunglasses' }, { spec_id: 8, value: 'left' }]));
 }
 check('trackNote dịch cờ LOW_VISIBILITY', ctx.trackNote({ flags: [{ code: 'LOW_VISIBILITY' }] }).includes('Ít điểm LiDAR'));
 check('trackNote không lộ mã cờ thô', !/LOW_VISIBILITY|ATTRIBUTE_CHECK|UNCERTAIN_CLASS/.test(

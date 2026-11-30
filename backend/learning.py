@@ -167,6 +167,8 @@ class Learner:
                 if e.get("auto_attributes") and attr_names:
                     have = {norm(attr_names.get(str(a.get("spec_id")), "")): str(a.get("value")) for a in now.get("attributes") or []}
                     out["attr_changed"] = {k: have.get(norm(k)) not in (None, v) for k, v in e["auto_attributes"].items() if norm(k) in have}
+                    # 0.9.13: giá trị bạn sửa tay sau khi tool ghi -> trí nhớ của project (Claude đọc như một lần sửa)
+                    out["attr_fixes"] = {k: [v, have[norm(k)]] for k, v in e["auto_attributes"].items() if out["attr_changed"].get(k)}
                 # Skeleton: độ lệch từng điểm (theo cỡ hộp skeleton) giữa lúc tool ghi và lúc bạn sửa xong
                 if e.get("points") and now.get("type") == "skeleton" and len(before) == 4:
                     w, h = max(before[2] - before[0], 1.0), max(before[3] - before[1], 1.0)
@@ -216,7 +218,9 @@ class Learner:
         for o in outcomes:
             row = summary.setdefault(o["label_name"], {"kept": 0, "edited": 0, "relabeled": 0, "deleted": 0, "rejected": 0, "missed": 0})
             row[o["result"]] += 1
-        return {"job_id": job_id, "reviewed": len(outcomes), "summary": summary, "learned": learned}
+        fixes = [{"profile_id": o["profile_id"], "label": o["label_name"], "cvat_id": o.get("cvat_id"), "fixes": o["attr_fixes"]}
+                 for o in outcomes if o.get("attr_fixes")]
+        return {"job_id": job_id, "reviewed": len(outcomes), "summary": summary, "learned": learned, "attr_fixes": fixes}
 
     # ------------------------------------------------------------- học ------
     def _all_outcomes(self) -> list[dict]:

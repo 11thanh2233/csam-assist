@@ -43,6 +43,8 @@ def fisheye_like(image: np.ndarray) -> bool:
     center = float(gray[gh // 3: 2 * gh // 3, gw // 3: 2 * gw // 3].mean())
     if dark < 2 or center < 35:
         return False
+    if dark >= 3:   # 0.9.13: ba góc tối + giữa sáng: fisheye có thân xe che một góc (camera gương)
+        return True
     # mép trái/phải ở giữa chiều cao vẫn sáng (ảnh tròn chạm mép), còn góc thì tối: dấu hiệu vòng ảnh fisheye
     edge = float(np.concatenate([gray[gh // 3: 2 * gh // 3, :k].ravel(), gray[gh // 3: 2 * gh // 3, -k:].ravel()]).mean())
     corner_mean = float(np.mean([c.mean() for c in corners]))

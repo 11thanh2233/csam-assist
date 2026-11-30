@@ -391,6 +391,7 @@ def build_lanes(dets: list[Det], image: np.ndarray, rules: dict, cfg_by_name: di
         for side, pts in lines:
             bucket = buckets.setdefault((cfg["label_id"], side), {"cfg": cfg, "lines": [], "score": 0.0, "flags": []})
             bucket["lines"].append(pts)
+            bucket["mask"] = c["mask"] if bucket.get("mask") is None else (bucket["mask"] | c["mask"])
             bucket["score"] = max(bucket["score"], c["score"])
             for f in c["flags"]:
                 add_flag(bucket["flags"], f["code"], f["message"])
@@ -403,8 +404,85 @@ def build_lanes(dets: list[Det], image: np.ndarray, rules: dict, cfg_by_name: di
         for line in lines:
             line = G.simplify_polyline(line, float(lane_rule.get("epsilon", 1.5)))
             if len(line) >= 2 and G.polyline_length(line) >= float(lane_rule.get("min_length_px", 20)):
-                items.append({"cfg": cfg, "pts": line, "score": bucket["score"], "flags": list(bucket["flags"])})
+                items.append({"cfg": cfg, "pts": line, "score": bucket["score"], "flags": list(bucket["flags"]),
+                              "mask": bucket.get("mask")})
     return items
+
+
+# 0.9.13: thuộc tính của một label vạch kẻ chung (vd lane có color / style / kind / position) đo từ ảnh
+LANE_ATTR = {"color": ("color", "colour", "mau"), "style": ("style", "dash", "pattern", "kieu", "net"),
+             "kind": ("kind", "double", "count", "loai"), "position": ("position", "side", "vi tri", "location")}
+LANE_VALUE = {"dashed": ("dashed", "dash", "broken", "dotted", "dut", "net dut"), "solid": ("solid", "continuous", "lien", "net lien"),
+              "double": ("double", "doi", "kep"), "single": ("single", "don"), "white": ("white", "trang"),
+              "yellow": ("yellow", "vang"), "other": ("other", "khac", "unknown"),
+              "ego_left": ("ego left", "left ego", "current left", "own left", "egoleft", "trai lan minh"),
+              "ego_right": ("ego right", "right ego", "current right", "own right", "egoright", "phai lan minh"),
+              "left": ("left", "trai"), "right": ("right", "phai")}
+
+
+def _plain(v) -> str:
+    import unicodedata
+
+    s = norm(str(v)).replace("đ", "d")
+    return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn").replace("_", " ")
+
+
+def _value_like(values: list, want: str) -> Optional[str]:
+    words = LANE_VALUE.get(want, (want,))
+    exact = next((str(v) for v in values if _plain(v) in words), None)
+    return exact or next((str(v) for v in values if any(w in _plain(v).split() or w == _plain(v) for w in words)), None)
+
+
+def dash_fraction(mask: np.ndarray, pts: np.ndarray) -> float:
+    """Tỉ lệ chiều dài polyline có sơn bên dưới: vạch liền gần 1, vạch đứt thường 0.3-0.7."""
+    grown = cv2.dilate(mask.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    hit = total = 0
+    for a, b in zip(pts[:-1], pts[1:]):
+        n = max(2, int(np.hypot(*(b - a)) // 4))
+        for t in np.linspace(0, 1, n, endpoint=False):
+            x, y = (a + (b - a) * t).round().astype(int)
+            if 0 <= y < grown.shape[0] and 0 <= x < grown.shape[1]:
+                total += 1
+                hit += bool(grown[y, x])
+    return hit / total if total else 1.0
+
+
+def lane_attributes(props: list[dict], items: list[dict], image: np.ndarray, width: int) -> None:
+    """Điền color / style / kind / position cho polyline vạch kẻ mà label có các thuộc tính đó (giá trị tool đo, luôn nhắc kiểm)."""
+    bottoms = []
+    for p, it in zip(props, items):
+        pts = it["pts"]
+        bottoms.append(float(pts[np.argmax(pts[:, 1]), 0]))
+    ego = width / 2
+    lefts = sorted((x for x in bottoms if x < ego), reverse=True)
+    rights = sorted(x for x in bottoms if x >= ego)
+    for p, it, bx in zip(props, items, bottoms):
+        attrs = [a for a in it["cfg"].get("label_attributes") or [] if a.get("values")]
+        mask = it.get("mask")
+        if mask is not None:   # mask của cả label: chỉ giữ phần sát đường này (mỗi vạch đo riêng)
+            band = np.zeros(mask.shape, np.uint8)
+            cv2.polylines(band, [np.round(it["pts"]).astype(np.int32)], False, 1, 25)
+            mask = mask.astype(bool) & (band > 0)
+        for a in attrs:
+            what = next((k for k, words in LANE_ATTR.items() if any(w in _plain(a["name"]) for w in words)), None)
+            value = None
+            if what == "color" and mask is not None:
+                seen = G.classify_marking_color(image, mask)
+                value = _value_like(a["values"], seen) if seen else None
+            elif what == "style" and mask is not None:
+                value = _value_like(a["values"], "solid" if dash_fraction(mask, it["pts"]) >= 0.8 else "dashed")
+            elif what == "kind" and mask is not None:
+                value = _value_like(a["values"], "double" if G.count_strips(mask, step=8) >= 0.5 else "single")
+            elif what == "position":
+                side = "left" if bx < ego else "right"
+                nearest = (lefts and bx == lefts[0]) or (rights and bx == rights[0])
+                value = (_value_like(a["values"], f"ego_{side}") if nearest else None) or _value_like(a["values"], side)
+            if value is None or norm(a["name"]) in (p.get("attributes") or {}):
+                continue
+            p.setdefault("attributes", {})[norm(a["name"])] = value
+            p.setdefault("auto_attributes", {})[norm(a["name"])] = value
+            if a["name"] not in p.setdefault("review_attributes", []):
+                p["review_attributes"].append(a["name"])
 
 
 def lanes_to_proposals(items: list[dict], width: int, height: int) -> list[dict]:
@@ -504,10 +582,26 @@ def apply_ground_attribute(props: list[dict], cfg: dict) -> None:
     attrs = [a for a in cfg.get("label_attributes") or [] if len(a.get("values") or []) >= 2]
     if not attrs or not props:
         return
-    a = attrs[0]
+    # 0.9.13: chọn giá trị theo tên (direct / alternative...), không theo thứ tự trong task: trước đây task khai báo
+    # alternative trước direct thì vùng xe đang chạy bị ghi là alternative
+    a = next((x for x in attrs if _part_value(x["values"], "direct") and _part_value(x["values"], "alternative")), attrs[0])
     for i, p in enumerate(props):
-        p.setdefault("attributes", {})[norm(a["name"])] = str(a["values"][0] if i == 0 else a["values"][1])
+        part = p.get("drivable_part") or ("direct" if i == 0 else "alternative")
+        value = _part_value(a["values"], part) or a["values"][0 if part == "direct" else 1]
+        p.setdefault("attributes", {})[norm(a["name"])] = str(value)
         p.setdefault("review_attributes", []).append(a["name"])
+
+
+PART_WORDS = {"direct": ("direct", "ego", "current", "own", "main", "truc tiep", "dang di", "lan minh"),
+              "alternative": ("alt", "adjacent", "other", "side", "neighbo", "ben canh", "lan khac", "khac")}
+
+
+def _part_value(values: list, part: str) -> Optional[str]:
+    import unicodedata
+
+    def plain(v):
+        return "".join(c for c in unicodedata.normalize("NFD", norm(str(v))) if unicodedata.category(c) != "Mn").replace("đ", "d")
+    return next((str(v) for v in values if any(w in plain(v) for w in PART_WORDS[part])), None)
 
 
 # -------------------------------------------------------- drivable area -----
@@ -590,7 +684,7 @@ def drivable(
     direct_mask = region(direct)
     poly = polygon(direct_mask)
     if poly:
-        out.append(make_proposal(direct_cfg, "polygon", poly, score, G.mask_bbox(direct_mask), flags=flags))
+        out.append(dict(make_proposal(direct_cfg, "polygon", poly, score, G.mask_bbox(direct_mask), flags=flags), drivable_part="direct"))
 
     if not alt_cfg or not alt_cfg["enabled"]:
         return out
@@ -618,12 +712,11 @@ def drivable(
         alt_mask = region(index)
         poly = polygon(alt_mask)
         if poly:
-            out.append(
+            out.append(dict(
                 make_proposal(
                     alt_cfg, "polygon", poly, score, G.mask_bbox(alt_mask),
                     flags=alt_flags, checked=not alt_flags,
-                )
-            )
+                ), drivable_part="alternative"))
     if skipped:
         warnings.append(f"Đã bỏ {skipped} vùng đường nằm bên kia vạch phân chiều (đường ngược chiều không phải alternative).")
     return out
@@ -908,7 +1001,9 @@ def propose(
                          or np.count_nonzero(d.mask & area) < 0.5 * max(np.count_nonzero(d.mask), 1)]
         lane_items = build_lanes(lane_dets, image, rules, cfg_by_name)
         proposals = objects_to_proposals(objects, width, height, rules, warnings)
-        proposals += lanes_to_proposals(lane_items, width, height)
+        lane_props = lanes_to_proposals(lane_items, width, height)
+        lane_attributes(lane_props, lane_items, image, width)
+        proposals += lane_props
         edge_cfgs = [c for c in active if c.get("strategy") == "edge"]
         ground_polys: list[list[float]] = []
         for gcfg in ground_cfgs or ([dict(edge_cfgs[0], prompts=["road"], name="_road")] if edge_cfgs else []):

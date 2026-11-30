@@ -145,6 +145,11 @@ def build_track_prompt(tracks: list[dict], labels: dict[int, str], autoprofile: 
         if lessons:
             lines.append("PROJECT LESSONS (confirmed by the annotator):")
             lines += [f"- {l['text'] if isinstance(l, dict) else l}" for l in lessons[:12]]
+        sizes = memory.get("sizes") or {}
+        if sizes:   # 0.9.13: cỡ cuboid người gán hay đánh (học từ các job đã làm)
+            lines.append("ANNOTATOR SIZE HABITS (median length x width x height of cuboids the annotator drew; prefer the "
+                         "class whose habit matches the track size):")
+            lines += [f"- {cls}: {s['size'][0]:.1f}x{s['size'][1]:.1f}x{s['size'][2]:.1f}m (from {s['n']})" for cls, s in sorted(sizes.items())]
     lines += ["", "TRACK PROPOSALS (numbers on the images, same # as BEV map):"]
     for i, t in enumerate(tracks, 1):
         c = t["center"]

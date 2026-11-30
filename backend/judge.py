@@ -209,7 +209,8 @@ def where_text(box: list[float], width: int, height: int) -> str:
 
 def build_request(image: np.ndarray, proposals: list[dict], cfgs: list[dict], profile: dict, tags: list[dict],
                   tag_cfgs: list[dict], memory: dict, filename: str = "", hints: Optional[dict] = None,
-                  max_crops: int = MAX_CROPS) -> tuple[str, list[bytes], list[dict]]:
+                  max_crops: int = MAX_CROPS, existing: bool = False) -> tuple[str, list[bytes], list[dict]]:
+    """existing=True (0.9.13): các số trên ảnh là nhãn người gán đã vẽ; chỉ rà thuộc tính + tag, không bỏ, không tìm thêm."""
     h, w = image.shape[:2]
     items = []
     for i, p in enumerate(proposals, 1):
@@ -234,11 +235,23 @@ def build_request(image: np.ndarray, proposals: list[dict], cfgs: list[dict], pr
         lines.append("GUIDELINE SAYS DO NOT ANNOTATE: " + "; ".join(profile["exclude"]))
     if profile.get("guide_notes"):
         lines += ["", "GUIDELINE NOTES:", profile["guide_notes"][:6000]]
+    road = " ".join(norm(c["name"]) for c in cfgs if c.get("enabled"))
+    if re.search(r"lane|drivable|curb|crosswalk|traffic sign|sign", road):
+        lines += ["", "ROAD-SCENE CONVENTIONS (the guideline above wins when it says otherwise):",
+                  "- Drivable 'direct' = the lane the ego car is driving in (the road area that contains the bottom-centre of the "
+                  "image, bounded by the nearest lane lines). 'alternative' = other lanes in the SAME direction the car could move "
+                  "into. Lanes across a double/yellow divider (oncoming traffic), sidewalks and parking areas are neither.",
+                  "- Lane lines: color from the paint; style solid vs dashed (gaps along the line); kind single vs double (two "
+                  "parallel strokes); position relative to the ego lane (the two lines bounding the ego lane are its left/right).",
+                  "- Road curb = the physical edge between road and kerb/sidewalk, not a painted line.",
+                  "- Traffic signs: read the sign face in the zoomed crop (shape, colour, symbol, text) before choosing attributes; "
+                  "a sign seen from the back or too small to read gets the guideline's unknown/other value."]
     if memory.get("lessons"):
         lines += ["", "PROJECT LESSONS (confirmed by the annotator):"] + [f"- {l['text']}" for l in memory["lessons"]]
     if memory.get("examples"):
         lines += ["", "PAST CORRECTIONS BY THE ANNOTATOR (follow the annotator's way):"] + _example_lines(memory["examples"])
-    lines += ["", f"TOOL PROPOSALS (numbers on image 1){' - file ' + filename if filename else ''}:"]
+    title = "EXISTING ANNOTATIONS drawn by the annotator" if existing else "TOOL PROPOSALS"
+    lines += ["", f"{title} (numbers on image 1){' - file ' + filename if filename else ''}:"]
     for it in items:
         p = proposals[it["index"]]
         desc = f"#{it['id']} {p.get('label_name')} {p.get('type')} ({where_text(p['bbox'], w, h)})"
@@ -266,6 +279,14 @@ def build_request(image: np.ndarray, proposals: list[dict], cfgs: list[dict], pr
                 + (f" (tool guess: {json.dumps(cur.get('attributes'), ensure_ascii=False)})" if cur.get("attributes") else ""))
         if hints:
             lines.append("Tool measurements: " + json.dumps(hints, ensure_ascii=False))
+        lines.append("Judge tags from image 1 itself; the tool guess and measurements can be wrong. A circular picture with dark "
+                     "corners and strong barrel distortion comes from a fisheye camera: use the matching fisheye value if the list "
+                     "has one. File names often encode the camera (e.g. FV/front, RV/rear, MVL/mirror left, MVR/mirror right).")
+    if existing:
+        lines += ["", 'Return JSON: {"objects": [{"id": number, "attributes": {"name": "value"}, "confidence": {"name": 0..1}}], '
+                  '"tags": {"tag name": {"attribute name": "value"}}}. These annotations are final: do not drop, move or add '
+                  "objects. Give every attribute of every listed object, reading the zoomed crops for small details."]
+        return "\n".join(lines), images, items
     labels_list = ", ".join(c["name"] for c in cfgs if c.get("enabled") and c.get("supported") and c.get("shape") not in ("tag", "skeleton"))
     lines += ["", 'Return JSON: {"objects": [{"id": number, "keep": true/false, "why": "short reason if dropped", '
               '"attributes": {"name": "value"}, "confidence": {"name": 0..1}, "state": "visible|occluded|outside", '

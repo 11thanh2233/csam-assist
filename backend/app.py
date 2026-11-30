@@ -242,6 +242,15 @@ class ProposeReq(ResolveReq):
     filename: str = ""         # tên file của frame: tool học quy ước tên file (vd _MVL = camera gương trái)
 
 
+class AttrReviewReq(ResolveReq):
+    """0.9.13: rà tag của frame + thuộc tính của nhãn đã có (độc lập với việc vẽ nhãn)."""
+    image_b64: str
+    shapes: list[dict] = Field(default_factory=list)   # {id, label_id, type, points, elements, attributes: {tên: giá trị}}
+    tags: list[dict] = Field(default_factory=list)     # tag đã có trên frame: {id, label_id, attributes: {tên: giá trị}}
+    filename: str = ""
+    use_llm: bool = True
+
+
 class InteractiveReq(ResolveReq):
     image_b64: str
     label_id: int
@@ -476,7 +485,17 @@ def learn_events(req: LearnEventsReq) -> dict:
 @app.post("/learn/review", dependencies=[Depends(require_key)])
 def learn_review(req: LearnReviewReq) -> dict:
     """So nhãn tool đã ghi với annotation hiện tại của job (sau khi người dùng sửa), rồi học lại."""
-    return learner_for(req.user).review(req.job_id, req.shapes, req.tracks, req.attr_names)
+    out = learner_for(req.user).review(req.job_id, req.shapes, req.tracks, req.attr_names)
+    # 0.9.13: thuộc tính bạn sửa tay sau khi tool ghi: thành "lần sửa" trong trí nhớ project (Claude học theo cách bạn chốt)
+    if rt.memory is not None:
+        by_profile: dict[str, list] = {}
+        for f in out.pop("attr_fixes", []):
+            by_profile.setdefault(f["profile_id"], []).append({
+                "label": f["label"], "kind": "object", "key": f"fix:{req.job_id}:{f['cvat_id']}:{json.dumps(f['fixes'], sort_keys=True)}",
+                "tool": {k: v[0] for k, v in f["fixes"].items()}, "final": {k: v[1] for k, v in f["fixes"].items()}})
+        for pid, items in by_profile.items():
+            out["memory_fixes"] = out.get("memory_fixes", 0) + rt.memory.record(pid, items)
+    return out
 
 
 @app.get("/learn/summary", dependencies=[Depends(require_key)])
@@ -803,6 +822,67 @@ def propose(req: ProposeReq) -> dict:
     log.info("propose: profile=%s, %d đề xuất, %.1fs", profile["id"], len(result["proposals"]), result["seconds"])
     rt.res.after_heavy()
     return result
+
+
+@app.post("/attributes/review", dependencies=[Depends(require_key)])
+def attributes_review(req: AttrReviewReq) -> dict:
+    """0.9.13: rà tag của frame và thuộc tính của nhãn ĐÃ CÓ: không vẽ thêm, không xoá, chỉ đề xuất giá trị mới để bạn duyệt."""
+    from . import judge as J
+    from . import tags as tagrules
+
+    profile, _, cfgs = context(req)
+    image = decode_image(req.image_b64)
+    by_id = {c["label_id"]: c for c in cfgs}
+    props = []
+    for s in req.shapes:
+        cfg = by_id.get(s.get("label_id"))
+        box = pipeline.shape_bbox(s)
+        if not cfg or not box or not cfg.get("label_attributes"):
+            continue
+        props.append({"id": s.get("id"), "label_id": cfg["label_id"], "label_name": cfg["name"], "type": s.get("type"),
+                      "bbox": box, "points": s.get("points"), "elements": [], "flags": [],
+                      "attributes": {norm(k): str(v) for k, v in (s.get("attributes") or {}).items()}})
+    old_attrs = [dict(p["attributes"]) for p in props]
+    tag_cfgs = [c for c in cfgs if c["shape"] == "tag" and c["enabled"] and c["supported"]]
+    mem = rt.memory.load(profile["id"]) if rt.memory else None
+    guess = (lambda label, attr: rt.memory.token_guess(profile["id"], label, attr, req.filename, mem)) if mem and req.filename else None
+    tags = tagrules.suggest(image, tag_cfgs, guess=guess, filename=req.filename) if tag_cfgs else []
+    warnings, llm = [], {"used": False}
+    if req.use_llm and (props or tag_cfgs):
+        if rt.judge is None or not rt.judge.available():
+            warnings.append("Chưa bật Claude: tag chỉ đoán bằng cách đo ảnh và điều đã học, thuộc tính của nhãn không được rà.")
+        else:
+            labels = sorted({p["label_name"] for p in props} | {c["name"] for c in tag_cfgs})
+            memory = {"lessons": mem["lessons"], "examples": rt.memory.examples(profile["id"], labels, data=mem)} if mem else {}
+            hints = {"mean_brightness_0_255": int(round(tagrules.brightness(image))), "infrared": bool(tagrules.is_infrared(image)),
+                     "fisheye": bool(tagrules.fisheye_like(image))} if tag_cfgs else None
+            text, images, items = J.build_request(image, props, cfgs, profile, tags, tag_cfgs, memory, req.filename, hints,
+                                                  max_crops=8, existing=True)
+            try:
+                answer = rt.judge.ask(text, images)
+                h, w = image.shape[:2]
+                J.apply(answer, props, items, cfgs, tags, tag_cfgs, w, h)
+                llm = {"used": True, "usage": rt.judge.usage.status()}
+            except Exception as exc:  # noqa: BLE001 - Claude lỗi: vẫn trả phần tool đo được
+                warnings.append(f"Claude không xem được ảnh: {str(exc)[:200]}")
+    changes = []
+    for p, before in zip(props, old_attrs):
+        names = {norm(a["name"]): a["name"] for a in by_id[p["label_id"]].get("label_attributes") or []}
+        diff = [{"name": names.get(k, k), "old": before.get(k), "new": v, "unsure": names.get(k, k) in (p.get("review_attributes") or [])}
+                for k, v in p["attributes"].items() if before.get(k) != v]
+        if diff:
+            changes.append({"id": p["id"], "label_id": p["label_id"], "label_name": p["label_name"], "bbox": p["bbox"], "attrs": diff})
+    have = {t.get("label_id"): t for t in req.tags}
+    tag_out = []
+    for t in tags:
+        cur = {norm(k): str(v) for k, v in ((have.get(t["label_id"]) or {}).get("attributes") or {}).items()}
+        diff = [{"name": n, "old": cur.get(norm(n)), "new": t["attributes"].get(norm(n))} for n in
+                [a["name"] for a in by_id[t["label_id"]].get("label_attributes") or []]
+                if t["attributes"].get(norm(n)) is not None and cur.get(norm(n)) != t["attributes"].get(norm(n))]
+        if diff or t["label_id"] not in have:
+            tag_out.append({"label_id": t["label_id"], "label_name": t["label_name"], "id": (have.get(t["label_id"]) or {}).get("id"),
+                            "attrs": diff, "values": t["attributes"], "review": t.get("review") or [], "notes": t.get("notes") or {}})
+    return {"changes": changes, "tags": tag_out, "checked": len(props), "warnings": warnings, "llm": llm}
 
 
 def propose_mixed(req: ProposeReq, profile: dict, cfgs: list[dict], image: np.ndarray, state: Any) -> dict:
@@ -1328,6 +1408,11 @@ class LidarFeedbackReq(ResolveReq):
     clear: bool = False
 
 
+class LidarSizesReq(ResolveReq):
+    job_id: int
+    cuboids: list[dict] = Field(default_factory=list)    # cuboid bạn đã đánh trong job: [{label_id, size: [dài, rộng, cao]}]
+
+
 # ---- 0.9.7: phiên 3D chạy theo lô (spec 3D v2 mục 4) ----
 class LidarSessionInitReq(ResolveReq):
     frames: list[LidarFrame] = Field(default_factory=list, max_length=40)   # lô đầu (có thể rỗng)
@@ -1792,6 +1877,18 @@ def lidar_feedback(req: LidarFeedbackReq) -> dict:
     return rt.memory.record_lidar(profile["id"], req.dropped, req.kept)
 
 
+@app.post("/lidar/learn_sizes", dependencies=[Depends(require_key)])
+def lidar_learn_sizes(req: LidarSizesReq) -> dict:
+    """0.9.13: học cỡ cuboid từ chính các cuboid bạn đã đánh (cả vẽ tay): Claude biết cỡ bạn hay đánh, track lệch nhiều thì
+    được nhắc, track ít điểm (chỉ thấy một phần) được đề xuất cỡ theo thói quen của bạn."""
+    profile, _, _, info = _lidar_setup(req)
+    if rt.memory is None:
+        return {"sizes": {}}
+    names = info["names"]
+    rows = [{"cls": norm(names[c["label_id"]]), "size": c.get("size") or []} for c in req.cuboids if c.get("label_id") in names]
+    return {"sizes": rt.memory.record_lidar_sizes(profile["id"], req.job_id, rows)}
+
+
 # --------------------------- 0.9.7: phiên 3D theo lô (/lidar/v2/session/*) ---------------------------
 def _session_of(sid: str, req) -> tuple[Any, dict, dict, dict, Any]:
     """Nạp phiên + profile. Lỗi khi session_id sai hoặc phiên đã bị dọn.
@@ -1918,7 +2015,7 @@ def lidar_v2_llm(sid: str, req: LidarSessionLlmReq) -> dict:
     mem = None
     if rt.memory is not None:
         try:
-            mem = {"lessons": rt.memory.lessons(profile["id"])}
+            mem = {"lessons": rt.memory.lessons(profile["id"]), "sizes": rt.memory.lidar_sizes(profile["id"])}
         except Exception:  # noqa: BLE001 - trí nhớ lỗi: vẫn chạy Claude không lessons
             mem = None
     guide_text, guide_info = _guide_for_3d(profile, info["names"], req.guide_mode)
@@ -1950,7 +2047,12 @@ def lidar_v2_result(sid: str, req: LidarSessionResultReq) -> dict:
     sess = lidar_session.get(sid)
     if sess is None:
         raise HTTPException(status_code=404, detail="Phiên 3D không còn trong bộ nhớ. Hãy tạo phiên mới.")
-    return lidar_session.result(sess, per_frame=req.per_frame)
+    out = lidar_session.result(sess, per_frame=req.per_frame)
+    if rt.memory is not None:
+        profile, _, _, _ = _lidar_setup(req)
+        if lidar_session.apply_size_habits(out["tracks"], rt.memory.lidar_sizes(profile["id"])):
+            out["buckets"] = {k: sum(1 for t in out["tracks"] if t["bucket"] == k) for k in out["buckets"]}
+    return out
 
 
 @app.post("/lidar/v2/session/{sid}/cancel", dependencies=[Depends(require_key)])
