@@ -113,7 +113,7 @@ def decode_cvat_mask(points: Sequence[float], width: int, height: int) -> np.nda
 
 
 def rasterize_shape(shape: dict, width: int, height: int) -> Optional[np.ndarray]:
-    """Vẽ một shape CVAT (rectangle / polygon / mask) thành mask nhị phân."""
+    """Vẽ một shape trang gán nhãn (rectangle / polygon / mask) thành mask nhị phân."""
     kind, pts = shape.get("type"), shape.get("points") or []
     if kind == "mask":
         return decode_cvat_mask(pts, width, height)

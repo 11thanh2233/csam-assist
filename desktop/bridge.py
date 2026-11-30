@@ -34,7 +34,7 @@ def origin_of(url: str) -> str:
 
 
 def normalize_site(url: str) -> str:
-    """Chuẩn hoá địa chỉ CVAT người dùng nhập. Trả origin, hoặc "" nếu không hợp lệ."""
+    """Chuẩn hoá địa chỉ trang gán nhãn người dùng nhập. Trả origin, hoặc "" nếu không hợp lệ."""
     url = (url or "").strip()
     if url and "://" not in url:
         url = ("http://" if re.match(r"^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)", url) else "https://") + url
@@ -82,7 +82,7 @@ class Store:
 
 
 class Bridge:
-    """Đối tượng gắn vào cửa sổ CVAT (pywebview js_api). Chỉ hàm không bắt đầu bằng '_' được trang gọi."""
+    """Đối tượng gắn vào cửa sổ trang gán nhãn (pywebview js_api). Chỉ hàm không bắt đầu bằng '_' được trang gọi."""
 
     def __init__(self, store: Store, backend, allowed_origins: Callable[[], set], current_url: Callable[[], str],
                  clipboard: Optional[Callable[[str], None]] = None, notifier: Optional[Callable[[str, str], None]] = None,
@@ -96,7 +96,7 @@ class Bridge:
     # -------------------------------------------------------------- checks ---
     def _check_page(self) -> None:
         if origin_of(self._current_url()) not in self._allowed():
-            raise PermissionError("Trang này không nằm trong danh sách CVAT của app.")
+            raise PermissionError("Trang này không nằm trong danh sách trang gán nhãn của app.")
 
     def _backend_path(self, url: str) -> str:
         u = urllib.parse.urlsplit(url or "")
@@ -137,7 +137,7 @@ class Bridge:
         if info["state"] != "running":
             msg = info.get("message") or "Backend chưa chạy."
             return {"status": 503, "statusText": "Service Unavailable",
-                    "responseText": json.dumps({"detail": self._t(f"{msg} (mở bảng điều khiển SAM3 Assist)"),
+                    "responseText": json.dumps({"detail": self._t(f"{msg} (mở bảng điều khiển Label Assist)"),
                                                 "code": "E_BACKEND_NOT_RUNNING"}, ensure_ascii=False)}
         data = opts.get("data")
         timeout = min(max(float(opts.get("timeout") or 300000) / 1000, 5), 900)

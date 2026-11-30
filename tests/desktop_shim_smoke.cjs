@@ -69,7 +69,7 @@ async function scenario(boot, frameBytes) {
   const json = (data, status = 200) => ({ ok: status < 300, status, json: async () => data, text: async () => JSON.stringify(data) });
   win.fetch = async (url, opts = {}) => {
     const u = new URL(url);
-    assert.strictEqual(u.origin, 'https://cvat.edufun.ai', 'trang chỉ gọi CVAT, backend đi qua Bridge');
+    assert.strictEqual(u.origin, 'https://cvat.edufun.ai', 'trang chỉ gọi trang gán nhãn, backend đi qua Bridge');
     const method = opts.method || 'GET';
     const body = opts.body ? JSON.parse(opts.body) : undefined;
     if (u.pathname === '/api/jobs/12') return json({ id: 12, task_id: 5, start_frame: 0, stop_frame: 9 });

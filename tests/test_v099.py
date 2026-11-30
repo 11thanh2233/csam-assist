@@ -87,7 +87,7 @@ def test_auto_skips_when_vram_short_and_says_why(sam3):
     eng = sam3("auto", free=1500, total=6144)
     ok, why = A._sam3_for_3d()
     assert not ok and eng.ensured == 0
-    assert "1500 MB < 3379 MB" in why and "Luôn nạp SAM3" in why and "RT-DETR" in why
+    assert "1500 MB < 3379 MB" in why and "Luôn nạp model" in why and "RT-DETR" in why
 
 
 def test_auto_without_gpu_does_not_load(sam3):
@@ -106,7 +106,7 @@ def test_always_loads_even_when_vram_short(sam3):
 def test_off_never_uses_sam3_even_if_loaded(sam3):
     eng = sam3("off", free=20000, total=24576, loaded=True)
     ok, why = A._sam3_for_3d()
-    assert not ok and eng.ensured == 0 and "tắt SAM3" in why
+    assert not ok and eng.ensured == 0 and "tắt model" in why
 
 
 def test_already_loaded_is_used_without_vram_check(sam3):
@@ -119,13 +119,13 @@ def test_oom_while_loading_releases_and_reports(sam3):
     eng = sam3("always", free=900, total=6144, fail=RuntimeError("CUDA out of memory. Tried to allocate 1.2 GiB"))
     ok, why = A._sam3_for_3d()
     assert not ok and eng.unloaded == ["thiếu VRAM ở job 3D"]
-    assert why.startswith("Thiếu VRAM khi nạp SAM3: đã nhả SAM3") and "cuboid vẫn giữ" in why
+    assert why.startswith("Thiếu VRAM khi nạp model: đã nhả model") and "cuboid vẫn giữ" in why
 
 
 def test_other_load_error_is_reported_not_raised(sam3):
     sam3("always", free=900, fail=OSError("model.safetensors missing"))
     ok, why = A._sam3_for_3d()
-    assert not ok and why.startswith("Không nạp được SAM3") and "safetensors" in why
+    assert not ok and why.startswith("Không nạp được model") and "safetensors" in why
 
 
 def test_is_oom_variants():
@@ -155,7 +155,7 @@ def test_camera_check_frame_survives_oom_inside_sam3(sam3, monkeypatch):
     monkeypatch.setattr(LA, "check", boom)
     images, objects, info = _frame_args()
     chk = A._camera_check_frame(images, objects, info, {}, None, None)
-    assert chk["engine"] == "skip" and chk["note"].startswith("Thiếu VRAM khi SAM3 xem ảnh camera")
+    assert chk["engine"] == "skip" and chk["note"].startswith("Thiếu VRAM khi model xem ảnh camera")
     assert eng.unloaded and objects[0].get("camera") is None, "cuboid giữ nguyên, chỉ không có kết quả camera"
 
 
@@ -178,7 +178,7 @@ def test_camera_check_frame_marks_skip_and_sam3(sam3, monkeypatch):
     sam3("off")
     images, objects, info = _frame_args()
     chk = A._camera_check_frame(images, objects, info, {}, None, None)
-    assert chk["engine"] == "skip" and "tắt SAM3" in chk["note"]
+    assert chk["engine"] == "skip" and "tắt model" in chk["note"]
     sam3("auto", loaded=True)
     monkeypatch.setattr(LA, "check", lambda *a, **k: {"offset": 0.0, "offset_source": "default", "cameras": ["CAM_FRONT"], "results": {}})
     assert A._camera_check_frame(images, objects, info, {}, None, None)["engine"] == "sam3"
@@ -240,5 +240,5 @@ def test_settings_page_has_mode_select():
 def test_panel_line_names_the_filter():
     js = (ROOT / "userscript" / "sam3-cvat-assist.user.js").read_text(encoding="utf-8")
     assert "function engines3d(perFrame)" in js and "engines3d(true)" in js
-    for s in ("Lọc rác bằng ảnh: SAM3", "Lọc rác bằng ảnh: đang bỏ qua", "SAM3 nếu đủ VRAM"):
+    for s in ("Lọc rác bằng ảnh: model phân đoạn", "Lọc rác bằng ảnh: đang bỏ qua", "model phân đoạn nếu đủ VRAM"):
         assert s in js

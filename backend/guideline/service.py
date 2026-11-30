@@ -132,7 +132,7 @@ class GuidelineService:
         return out
 
     def _discover(self, run_id: str, survey: Survey, warnings: list[str]) -> None:
-        """Khắc phục việc SAM3 chỉ tìm được thứ được gọi tên: nhờ LLM nhìn vài ảnh và kể tên các loại vật thấy được."""
+        """Khắc phục việc model chỉ tìm được thứ được gọi tên: nhờ LLM nhìn vài ảnh và kể tên các loại vật thấy được."""
         frames = [f["frame"] for f in survey.frames][:4]
         try:
             text = self.llm.complete(
@@ -209,7 +209,7 @@ class GuidelineService:
         return tr(f"Mục đích bộ dữ liệu: {run.get('purpose') or '(người dùng chưa nêu)'}\n"
                 f"Bài toán: {D.TASKS[D.task_of(run)]}\n"
                 f"Label của task: {', '.join(l['name'] + ' (' + l['type'] + ')' for l in run['labels']) or '(chưa có)'}\n"
-                f"Số liệu khảo sát (SAM3 đếm, có thể sót/nhầm): {json.dumps(compact, ensure_ascii=False)}\n"
+                f"Số liệu khảo sát (model đếm, có thể sót/nhầm): {json.dumps(compact, ensure_ascii=False)}\n"
                 f"Bài học từ các lần trước: {json.dumps(lessons, ensure_ascii=False)}", run.get("lang", "vi"))
 
     def _enrich(self, run: dict) -> None:

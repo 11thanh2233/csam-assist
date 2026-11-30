@@ -1,4 +1,4 @@
-"""Test HTTP API bằng engine giả lập (không cần GPU, không cần SAM3)."""
+"""Test HTTP API bằng engine giả lập (không cần GPU, không cần model)."""
 import base64
 
 import cv2

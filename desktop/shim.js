@@ -14,7 +14,7 @@
   function flush() {
     if (!(api() && api().gm_request)) return;
     var list = pending; pending = [];
-    list.forEach(function (fn) { try { fn(api()); } catch (e) { console.error('[SAM3 Assist]', e); } });
+    list.forEach(function (fn) { try { fn(api()); } catch (e) { console.error('[Label Assist]', e); } });
   }
   window.addEventListener('pywebviewready', flush);
   var poll = setInterval(function () { if (api() && api().gm_request) { clearInterval(poll); flush(); } }, 100);
@@ -27,7 +27,7 @@
   };
   window.GM_setValue = function (key, value) {
     store[key] = clone(value);
-    whenReady(function (a) { a.gm_set(key, value === undefined ? null : value).catch(function (e) { console.error('[SAM3 Assist] lưu', key, e); }); });
+    whenReady(function (a) { a.gm_set(key, value === undefined ? null : value).catch(function (e) { console.error('[Label Assist] lưu', key, e); }); });
   };
   window.GM_xmlhttpRequest = function (o) {
     var done = false;
@@ -60,7 +60,7 @@
       btn = document.createElement('button');
       btn.id = 'sam3-desktop-menu';
       btn.textContent = 'SAM3';
-      btn.title = 'SAM3 Assist';
+      btn.title = 'Label Assist';
       btn.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:2147483646;padding:3px 8px;font:12px sans-serif;' +
         'border:1px solid #888;border-radius:6px;background:#1f2937;color:#fff;opacity:.75;cursor:pointer';
       btn.addEventListener('click', function () {
@@ -74,10 +74,10 @@
     return commands.length;
   };
   window.GM_notification = function (o, title) {
-    var opt = typeof o === 'string' ? { text: o, title: title || 'SAM3 Assist' } : (o || {});
-    whenReady(function (a) { a.notify(opt.title || 'SAM3 Assist', opt.text || ''); });
+    var opt = typeof o === 'string' ? { text: o, title: title || 'Label Assist' } : (o || {});
+    whenReady(function (a) { a.notify(opt.title || 'Label Assist', opt.text || ''); });
   };
-  window.GM_info = { script: { name: 'SAM3 Label Assist', version: boot.version }, scriptHandler: 'SAM3 Assist Desktop' };
+  window.GM_info = { script: { name: 'Label Assist', version: boot.version }, scriptHandler: 'SAM3 Assist Desktop' };
   // Nút "SAM3" ở góc trái: thêm lệnh mở bảng điều khiển của app (cập nhật, thành phần, job gần đây).
   var menuName = boot.lang === 'en' ? 'App control panel' : 'Bảng điều khiển của app';
   setTimeout(function () { window.GM_registerMenuCommand(menuName, function () { whenReady(function (a) { a.open_control(); }); }); }, 0);

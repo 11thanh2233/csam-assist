@@ -108,7 +108,7 @@ async function main() {
     assert.strictEqual(doc.querySelectorAll('#stepbar li.done').length, 5);
     assert.match(doc.querySelector('.step[data-step="6"]').textContent, /Sẵn sàng/);
     assert.ok(!doc.getElementById('doneDash').classList.contains('hidden'), 'mở từ app (không phải bộ cài): có nút về bảng điều khiển');
-    assert.strictEqual(doc.getElementById('doneCvat').textContent, 'Mở CVAT');
+    assert.strictEqual(doc.getElementById('doneCvat').textContent, 'Mở trang gán nhãn');
     // 0.9.1: bước Sẵn sàng tự chạy thử model trên ảnh mẫu
     await until(() => /Mọi thứ hoạt động/.test(doc.getElementById('selftestW').textContent), 'kiểm tra nhanh ở bước Sẵn sàng');
     assert.match(doc.getElementById('selftestW').textContent, /SAM 3 trên NVIDIA GeForce RTX 2060 · 0,4 giây/);

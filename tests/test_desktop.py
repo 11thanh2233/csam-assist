@@ -1,4 +1,4 @@
-"""Bản desktop: tải file an toàn (tải tiếp, mã băm, token), cài thành phần, cầu nối trang CVAT, dữ liệu người dùng."""
+"""Bản desktop: tải file an toàn (tải tiếp, mã băm, token), cài thành phần, cầu nối trang trang gán nhãn, dữ liệu người dùng."""
 from __future__ import annotations
 
 import hashlib
@@ -684,10 +684,10 @@ def test_rename_keeps_internal_identifiers():
 
     assert credstore.SERVICE == "SAM3 CVAT Assist"
     assert APP_ID == "SAM3CvatAssist.App" and MUTEX_NAME == "SAM3CvatAssistDesktopMutex"
-    assert RUN_NAME == "SAM3 Label Assist" and "SAM3 CVAT Assist" in LEGACY_RUN_NAMES
+    assert RUN_NAME == "Label Assist" and {"SAM3 Label Assist", "SAM3 CVAT Assist"} <= set(LEGACY_RUN_NAMES)
     assert "SAM3CvatAssist" in Path(paths.__file__).read_text(encoding="utf-8")
     iss = (ROOT / "installer" / "sam3-assist.iss").read_text(encoding="utf-8")
-    assert "AppId={{8F3C2E51-6B1A-4C9E-9C47-5A3D2B7E1F10}" in iss and '#define AppName "SAM3 Label Assist"' in iss
-    assert "SAM3 CVAT Assist.lnk" in iss and "'SAM3 CVAT Assist'" in iss, "dọn lối tắt và mục tự chạy tên cũ"
+    assert "AppId={{8F3C2E51-6B1A-4C9E-9C47-5A3D2B7E1F10}" in iss and '#define AppName "Label Assist"' in iss
+    assert all(f"{n}.lnk" in iss and f"'{n}'" in iss for n in ("SAM3 CVAT Assist", "SAM3 Label Assist")), "dọn lối tắt và mục tự chạy tên cũ"
     us = (ROOT / "userscript" / "sam3-cvat-assist.user.js").read_text(encoding="utf-8")
     assert "// @name         SAM3 CVAT Assist" in us, "Tampermonkey nhận script theo @name: giữ để không thành hai panel"

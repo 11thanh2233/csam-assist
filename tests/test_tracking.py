@@ -30,7 +30,7 @@ def person_b(f):
 
 
 def cvat_box(shapes, frame):
-    """Box CVAT sẽ hiển thị ở `frame`: nội suy tuyến tính giữa hai keyframe, None nếu outside."""
+    """Box trang gán nhãn sẽ hiển thị ở `frame`: nội suy tuyến tính giữa hai keyframe, None nếu outside."""
     before = [s for s in shapes if s["frame"] <= frame]
     if not before:
         return None
@@ -161,7 +161,7 @@ def test_new_track_near_lost_one_gets_merge_hint(store):
 
 
 def test_sam3_video_tracking_via_api_keeps_model_ids(image_b64):
-    """Theo dõi bằng SAM3 Video (ở đây là bản giả lập): ID lấy từ model, dựng track như cách cũ."""
+    """Theo dõi bằng Model video (ở đây là bản giả lập): ID lấy từ model, dựng track như cách cũ."""
     from fastapi.testclient import TestClient
 
     from backend.app import app

@@ -211,7 +211,7 @@ def explain(meta: dict) -> list[str]:
     if zero and meta.get("base") and meta.get("val_images", 0) < 5:
         notes.append(f"Chỉ có {meta.get('val_images')} ảnh để kiểm: con số chưa đáng tin. Thu thập thêm job rồi huấn luyện lại.")
     if meta.get("usable"):
-        notes.append(f"Dùng được cho: {', '.join(meta['usable'])}. Các class khác SAM3 vẫn làm như bình thường.")
+        notes.append(f"Dùng được cho: {', '.join(meta['usable'])}. Các class khác model vẫn làm như bình thường.")
     return notes
 
 

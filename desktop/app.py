@@ -93,7 +93,7 @@ class DesktopApp:
                 straight = False
                 self.api.cvat_local_pending = cvat_local.origin_of(first)
         self.control = webview.create_window(
-            "SAM3 Label Assist" + (tr(" - Cài đặt", self.api._lang()) if self.setup_mode else ""), html=html, js_api=self.api,
+            "Label Assist" + (tr(" - Cài đặt", self.api._lang()) if self.setup_mode else ""), html=html, js_api=self.api,
             width=980, height=760, min_size=(760, 560), hidden=self.start_hidden or bool(straight),
             text_select=True)                        # pywebview mặc định chặn bôi đen: cần để chép nhật ký, key, lỗi
         if straight:
@@ -174,7 +174,7 @@ class DesktopApp:
                         notifier=self.notify, show_control=self.show_control,
                         lang=self.api._lang, set_lang=lambda v: self.api.set_setting("lang", v))
         self.bridge = bridge
-        self.cvat_window = self.webview.create_window("CVAT - SAM3 Label Assist", url=origin, js_api=bridge,
+        self.cvat_window = self.webview.create_window("Label Assist", url=origin, js_api=bridge,
                                                       width=1500, height=950, min_size=(900, 600),
                                                       text_select=True)   # bôi đen được như trình duyệt (tên task, ghi chú, panel)
         self.cvat_window.events.loaded += self._inject
@@ -192,7 +192,7 @@ class DesktopApp:
     def _inject(self) -> None:
         url = self._cvat_url()
         if origin_of(url) not in self.api._settings.origins():
-            log.info("Không tiêm bảng vào %s (không nằm trong danh sách CVAT)", origin_of(url))
+            log.info("Không tiêm bảng vào %s (không nằm trong danh sách trang gán nhãn)", origin_of(url))
             return
         self.api._record_visit(url)
         code = self.bridge._boot_script(self.shim, self.userscript, __version__)
@@ -200,7 +200,7 @@ class DesktopApp:
             run = getattr(self.cvat_window, "run_js", None) or self.cvat_window.evaluate_js
             run(code)
         except Exception:  # noqa: BLE001
-            log.exception("Tiêm bảng vào CVAT lỗi")
+            log.exception("Tiêm bảng vào job lỗi")
 
     def show_control(self) -> None:
         bring_to_front(self.control)
@@ -247,10 +247,10 @@ class DesktopApp:
         lang = self.api._lang()
         menu = pystray.Menu(
             pystray.MenuItem(tr("Mở bảng điều khiển", lang), lambda: self.show_control(), default=True),
-            pystray.MenuItem(tr("Mở CVAT", lang), lambda: self._tray_open_cvat()),
+            pystray.MenuItem(tr("Mở trang gán nhãn", lang), lambda: self._tray_open_cvat()),
             pystray.MenuItem(tr("Thoát", lang), lambda: self.quit()),
         )
-        self.tray_icon = pystray.Icon("sam3-cvat-assist", image, "SAM3 Label Assist", menu)
+        self.tray_icon = pystray.Icon("sam3-cvat-assist", image, "Label Assist", menu)
         threading.Thread(target=self.tray_icon.run, daemon=True).start()
 
     def quit(self, close_windows: bool = True) -> None:
@@ -280,7 +280,7 @@ READY_EVENT = "Local\\SAM3Assist-Ready"
 
 
 def set_app_identity() -> None:
-    """Windows nhận cửa sổ là của SAM3 Label Assist (icon và tên riêng trên taskbar), không phải của pythonw.exe."""
+    """Windows nhận cửa sổ là của Label Assist (icon và tên riêng trên taskbar), không phải của pythonw.exe."""
     if sys.platform != "win32":
         return
     try:
@@ -292,7 +292,7 @@ def set_app_identity() -> None:
 
 
 def _signal_ready() -> None:
-    """Báo cho SAM3 Assist.exe đóng màn hình chờ: cửa sổ của app đã hiện."""
+    """Báo cho Label Assist.exe đóng màn hình chờ: cửa sổ của app đã hiện."""
     if sys.platform != "win32":
         return
     try:
@@ -338,7 +338,7 @@ def _save_lang(lang: str) -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="SAM3 Assist")
+    ap = argparse.ArgumentParser(prog="Label Assist")
     ap.add_argument("--setup", action="store_true")
     ap.add_argument("--tray", action="store_true")
     ap.add_argument("--lang", choices=("vi", "en"))      # ngôn ngữ chọn trong bộ cài
@@ -350,8 +350,8 @@ def main(argv=None) -> int:
             import ctypes
 
             lang = norm_lang(_saved_lang())
-            ctypes.windll.user32.MessageBoxW(None, tr("SAM3 Label Assist đang chạy. Bấm vào biểu tượng ở khay hệ thống để mở.", lang),
-                                             "SAM3 Label Assist", 0x40)
+            ctypes.windll.user32.MessageBoxW(None, tr("Label Assist đang chạy. Bấm vào biểu tượng ở khay hệ thống để mở.", lang),
+                                             "Label Assist", 0x40)
         _signal_ready()                           # đóng màn hình chờ của SAM3 Assist.exe
         return 0
     set_app_identity()

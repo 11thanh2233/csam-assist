@@ -1,4 +1,4 @@
-﻿; Bộ cài Windows cho SAM3 Label Assist (Inno Setup 6). Biên dịch trong GitHub Actions:
+﻿; Bộ cài Windows cho Label Assist (Inno Setup 6). Biên dịch trong GitHub Actions:
 ;   ISCC /DAppVersion=0.6.0 /DBuildDir=..\build installer\sam3-assist.iss
 ; Cài cho riêng người dùng hiện tại (không cần quyền admin). Phần nặng (PyTorch, trọng số) được tải ở bước cuối.
 
@@ -8,7 +8,7 @@
 #ifndef BuildDir
   #define BuildDir "..\build"
 #endif
-#define AppName "SAM3 Label Assist"
+#define AppName "Label Assist"
 #define ExeName "SAM3 Assist.exe"
 
 [Setup]
@@ -134,6 +134,9 @@ Type: filesandordirs; Name: "{app}\runtime"
 ; 0.9.1 đổi tên SAM3 CVAT Assist -> SAM3 Label Assist: xoá lối tắt tên cũ để không có hai biểu tượng
 Type: files; Name: "{userprograms}\SAM3 CVAT Assist.lnk"
 Type: files; Name: "{userdesktop}\SAM3 CVAT Assist.lnk"
+; 0.9.13 đổi tên SAM3 Label Assist -> Label Assist: xoá lối tắt tên cũ
+Type: files; Name: "{userprograms}\SAM3 Label Assist.lnk"
+Type: files; Name: "{userdesktop}\SAM3 Label Assist.lnk"
 
 [Files]
 Source: "{#BuildDir}\runtime\*"; DestDir: "{app}\runtime"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -265,7 +268,8 @@ var data: String;
 begin
   if CurUninstallStep = usPostUninstall then
   begin
-    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'SAM3 Label Assist');
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Label Assist');
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'SAM3 Label Assist');   { tên trước 0.9.13 }
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'SAM3 CVAT Assist');   { tên trước 0.9.1 }
     data := ExpandConstant('{localappdata}\SAM3CvatAssist');
     if DirExists(data) then

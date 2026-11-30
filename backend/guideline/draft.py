@@ -420,7 +420,7 @@ def render_markdown(run: dict, lib: Library) -> tuple[str, list[dict]]:
 
     w.text(f"# Annotation Guideline (bản nháp) — {title}")
     w.text()
-    w.text(f"> Bản nháp do SAM3 Label Assist soạn từ {s['images']} ảnh mẫu. Số liệu và ca khó là đo trên ảnh; "
+    w.text(f"> Bản nháp do Label Assist soạn từ {s['images']} ảnh mẫu. Số liệu và ca khó là đo trên ảnh; "
            "các luật ghi *(đề xuất, chưa chốt)* là gợi ý của tool và cần người phụ trách quyết định. "
            "Bản này chưa phải guideline chính thức cho tới khi được duyệt.")
     w.text()
@@ -428,7 +428,7 @@ def render_markdown(run: dict, lib: Library) -> tuple[str, list[dict]]:
     w.text("|---|---|")
     w.text(f"| Dữ liệu | {s['images']} ảnh mẫu, {s['width']} x {s['height']} px"
            + (f" (có {s['size_variants']} kích thước khác nhau)" if s["size_variants"] > 1 else "") + " |")
-    w.text("| Công cụ | CVAT |")
+    w.text("| Công cụ | trang gán nhãn |")
     w.text(f"| Bài toán | {TASKS[task]} |")
     w.text(f"| Phạm vi | {', '.join(shapes) if shapes else 'chưa xác định'} |")
     if run.get("purpose"):
@@ -460,7 +460,7 @@ def render_markdown(run: dict, lib: Library) -> tuple[str, list[dict]]:
     if not classes:
         w.text("*Chưa có class nào. Trả lời các câu hỏi về phạm vi để tool đề xuất taxonomy.*")
     else:
-        w.text("| Class | CVAT shape | Quan sát trong ảnh mẫu |")
+        w.text("| Class | trang gán nhãn shape | Quan sát trong ảnh mẫu |")
         w.text("|---|---|---|")
         for c in classes:
             seen = f"{c['instances']} lần, {c['image_pct']:.0f}% ảnh" if c["instances"] else "chưa thấy trong ảnh mẫu"
@@ -534,13 +534,13 @@ def render_markdown(run: dict, lib: Library) -> tuple[str, list[dict]]:
         else:
             w.rule("kp.lr", "Trái/phải theo phía của ẢNH: điểm R nằm phía phải ảnh, điểm L nằm phía trái ảnh, bất kể người quay mặt, quay lưng, vặn mình hay ảnh xoay 90°. Không suy luận theo tay/chân giải phẫu. Với khuôn mặt: 'trai'/'phai' là phía trái/phải của khuôn mặt nhìn thấy trên ảnh, không quan tâm mirror effect.", "kp_lr")
         w.text()
-        w.text("| Trạng thái | Cấu hình CVAT | Điều kiện | Toạ độ |")
+        w.text("| Trạng thái | Cấu hình trang gán nhãn | Điều kiện | Toạ độ |")
         w.text("|---|---|---|---|")
         w.text("| Visible | Outside = 0, Occluded = 0 | Nhìn thấy trực tiếp | Phải đúng |")
         w.text("| Occluded | Occluded = 1 | Không thấy trực tiếp, nhưng điểm nằm trong khung hình và suy ra được vị trí từ các điểm liền kề, tư thế và tỉ lệ | Đúng theo ước lượng, nội suy hợp lý |")
         w.text("| Outside | Outside = 1 | Ngoài khung hình, hoặc bị che đến mức không còn căn cứ ước lượng | Không dùng đến |")
         w.text()
-        w.rule("kp.vis", "Mỗi điểm phải có một trong ba trạng thái ở bảng trên, dùng property có sẵn của CVAT, không tạo attribute mới.")
+        w.rule("kp.vis", "Mỗi điểm phải có một trong ba trạng thái ở bảng trên, dùng property có sẵn của trang gán nhãn, không tạo attribute mới.")
         w.rule("kp.hidden", "Không dùng Hidden thay Outside: Hidden chỉ ẩn hiển thị, không lưu vào dữ liệu.")
         w.rule("kp.outside", "Điểm ngoài khung hình là Outside; không kéo điểm về mép ảnh.")
         w.rule("kp.tolerance", "Sai số cho phép: ±5 pixel cho vị trí Visible; ±20 pixel cho vị trí Occluded.")
@@ -652,7 +652,7 @@ def render_markdown(run: dict, lib: Library) -> tuple[str, list[dict]]:
         if c["instances"]:
             w.text(f"| {c['name']} | {c['source']} | {c['instances']} | {c['image_pct']:.0f}% | {c['height_p50']:.0f} | {c['borderline_pct']:.0f}% |")
     w.text()
-    w.text("Số liệu do SAM3 đếm, có thể sót hoặc nhầm; dùng để định hướng, không phải thống kê chính xác.")
+    w.text("Số liệu do model đếm, có thể sót hoặc nhầm; dùng để định hướng, không phải thống kê chính xác.")
 
     open_q = [q for q in run["questions"] if q["key"] not in run.get("answers", {})]
     if open_q:
@@ -681,7 +681,7 @@ LABEL_PALETTE = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4
 
 
 def skeleton_svg(template: dict) -> str:
-    """SVG mô tả skeleton theo định dạng của CVAT: các cạnh rồi tới các điểm; điểm tham chiếu sublabel bằng tên."""
+    """SVG mô tả skeleton theo định dạng của trang gán nhãn: các cạnh rồi tới các điểm; điểm tham chiếu sublabel bằng tên."""
     pts = template["points"]
     parts = []
     for a, b in template["edges"]:

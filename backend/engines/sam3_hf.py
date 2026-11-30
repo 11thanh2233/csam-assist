@@ -66,7 +66,7 @@ class Sam3TransformersEngine(Engine):
         msg = str(exc).lower()
         if self.dtype in (None, self.torch.float32) or not any(k in msg for k in ("dtype", "half", "bfloat16", "scalar type", "same type")):
             return False
-        log.warning("SAM3 %s lỗi (%s); chuyển về float32.", self.dtype, str(exc)[:200])
+        log.warning("Model %s lỗi (%s); chuyển về float32.", self.dtype, str(exc)[:200])
         self.model = self.model.to(self.torch.float32)
         self.dtype = self.torch.float32
         self._requested_dtype = "float32"
@@ -165,12 +165,12 @@ class Sam3TransformersEngine(Engine):
         }
 
     def _check_prompt(self, inputs: Any, prompt: str) -> None:
-        """Bộ mã hoá chữ của SAM3 chỉ nhận prompt ngắn; báo lỗi rõ ràng thay vì để model sập."""
+        """Bộ mã hoá chữ của model chỉ nhận prompt ngắn; báo lỗi rõ ràng thay vì để model sập."""
         limit = getattr(getattr(self.model.config, "text_config", None), "max_position_embeddings", None)
         ids = inputs.get("input_ids") if hasattr(inputs, "get") else None
         if limit and ids is not None and ids.shape[-1] > limit:
             raise PromptError(
-                f"prompt quá dài cho SAM3 ({ids.shape[-1]} token, tối đa {limit}). "
+                f"prompt quá dài cho model ({ids.shape[-1]} token, tối đa {limit}). "
                 "Hãy dùng cụm danh từ tiếng Anh ngắn, ví dụ \"traffic sign\"."
             )
 

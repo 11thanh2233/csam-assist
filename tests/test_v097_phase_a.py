@@ -66,7 +66,7 @@ def test_lidar_assist_check_skips_when_engine_not_loaded():
 
     img = np.zeros((4, 4, 3), np.uint8)
     res = lidar_assist.check(NotLoaded(), [("CAM_FRONT", img)], [{"id": 1, "center": [5, 0, 1], "size": [4, 2, 1.5], "label_id": 1, "cls": "car"}], {1: "car"})
-    assert res["results"] == {} and res["note"], "không nạp SAM3 giữa request 3D: trả note"
+    assert res["results"] == {} and res["note"], "không nạp model giữa request 3D: trả note"
 
 
 def test_lidar_assist_check_skips_when_no_engine():

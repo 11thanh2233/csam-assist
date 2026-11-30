@@ -252,7 +252,7 @@ def _img_b64(color=(90, 90, 90)):
 def test_project_profile_preview_save_and_use(client):
     import base64
 
-    md = "# Cabin\n\nTrái/phải theo người trong ảnh.\n\n| Label | Dạng CVAT | Vẽ cái gì |\n|---|---|---|\n| `person` | rectangle | người |\n| `face` | rectangle | mặt |\n| `seatbelt_tool` | rectangle | dây |\n"
+    md = "# Cabin\n\nTrái/phải theo người trong ảnh.\n\n| Label | Dạng trang gán nhãn | Vẽ cái gì |\n|---|---|---|\n| `person` | rectangle | người |\n| `face` | rectangle | mặt |\n| `seatbelt_tool` | rectangle | dây |\n"
     body = {"labels": cabin_labels(), "project_id": 42, "task_id": 5, "name": "Cabin K5", "filename": "cabin.md",
             "data_b64": base64.b64encode(md.encode()).decode(), "use_llm": True}
     prev = client.post("/profile/project/preview", json=body).json()
@@ -596,7 +596,7 @@ def test_cuboid_track_locks_size_and_keeps_id_through_short_occlusion():
     occ = [s for s in t["shapes"] if s["occluded"]]
     assert occ and all(5 <= s["frame"] <= 7 for s in occ), "bị che ngắn: nội suy, bật occluded"
     assert t["shapes"][-1]["outside"] and t["shapes"][-1]["frame"] == 12
-    assert all(len(s["points"]) == 16 for s in t["shapes"]), "định dạng cuboid của CVAT 3D"
+    assert all(len(s["points"]) == 16 for s in t["shapes"]), "định dạng cuboid của trang gán nhãn 3D"
     assert t["keyframes"] < 13, "đi thẳng đều: ít keyframe"
     gone = [dict(fr, objects=[]) if 3 <= fr["frame"] <= 9 else fr for fr in frames]
     assert len(L.build_tracks(gone, {"max_occluded_frames": 6}, {1: "Car"})["tracks"]) == 2, "khuất > 6 frame: track mới"

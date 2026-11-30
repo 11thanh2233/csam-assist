@@ -187,7 +187,7 @@ async function scenario(frameBytes) {
   assert.strictEqual(patch.path, '/api/jobs/12/annotations?action=create');
   assert.strictEqual(patch.body.shapes.length, expected);
   assert.deepStrictEqual([patch.body.version, patch.body.tags, patch.body.tracks], [0, [], []]);
-  assert.strictEqual(store.saveClicks, 1, 'phải bấm Save của CVAT trước khi ghi');
+  assert.strictEqual(store.saveClicks, 1, 'phải bấm Save của trang gán nhãn trước khi ghi');
   const validIds = new Set(LABELS.map((l) => l.id));
   const kinds = new Set();
   for (const s of patch.body.shapes) {

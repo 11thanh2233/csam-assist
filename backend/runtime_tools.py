@@ -120,7 +120,7 @@ def release_for_3d(lazies: list, engine=None) -> list[str]:
             engine.unload("chuyển sang job 3D")
             released.append(getattr(engine, "name", "sam3") or "sam3")
         except Exception:  # noqa: BLE001
-            log.exception("Nhả SAM3 cho phiên 3D lỗi")
+            log.exception("Nhả model cho phiên 3D lỗi")
     gc.collect()
     free_cuda()
     return released

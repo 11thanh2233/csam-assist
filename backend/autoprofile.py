@@ -292,7 +292,7 @@ def shape_strategy(name: str, shape: str, definition: str) -> Optional[str]:
 
 LLM_SCHEMA = (
     'Trả về DUY NHẤT JSON: {"lr_convention": "anatomical"|"image"|null, '
-    '"labels": [{"name": tên đúng như task, "prompts": [1-3 cụm tiếng Anh ngắn cho SAM3, rỗng nếu là skeleton/tag], '
+    '"labels": [{"name": tên đúng như task, "prompts": [1-3 cụm tiếng Anh ngắn cho model, rỗng nếu là skeleton/tag], '
     '"definition": định nghĩa ngắn tiếng Việt, "min_px": số px tối thiểu hoặc null, '
     '"attributes": [{"name": tên attribute, "rule": một trong ' + json.dumps(sorted(RULE_TEXT)) + '}], '
     '"points": [{"name": tên điểm đúng như task, "concept": một trong DANH SÁCH ĐIỂM hoặc null}], '
@@ -310,7 +310,7 @@ def llm_extract(llm, markdown: str, task_labels: list[dict]) -> dict:
 
     labels = [{"name": l["name"], "type": l.get("type"), "attributes": [a.get("name") for a in l.get("attributes") or []],
                "points": [s["name"] for s in l.get("sublabels") or []]} for l in task_labels]
-    ask = (f"GUIDELINE:\n{markdown[:24000]}\n\nLABEL CỦA TASK CVAT:\n{json.dumps(labels, ensure_ascii=False)}\n\n"
+    ask = (f"GUIDELINE:\n{markdown[:24000]}\n\nLABEL CỦA TASK trang gán nhãn:\n{json.dumps(labels, ensure_ascii=False)}\n\n"
            f"DANH SÁCH ĐIỂM THÂN: {', '.join(BODY_CONCEPTS)}\nDANH SÁCH ĐIỂM MẶT: {', '.join(FACE_CONCEPTS)}\n\n{LLM_SCHEMA}")
     system = ("Bạn đọc guideline gán nhãn và điền cấu hình cho công cụ gợi ý nhãn. Chỉ dùng thông tin có trong guideline; "
               "không chắc thì để null. Không đổi tên label, attribute hay điểm.")
@@ -444,7 +444,7 @@ def build(task_labels: list[dict], profiles: dict[str, dict], *, project: Option
 
             entry = {"name": name, "shape": "cuboid"}
             known_class = lidar.class_key(name) in (lidar.parse_size_table(markdown) or lidar.DEFAULT_SIZES)
-            row.update(how=("Cuboid 3D: trên job CVAT 3D tool dựng từ point cloud theo bảng kích thước" if known_class
+            row.update(how=("Cuboid 3D: trên job trang gán nhãn 3D tool dựng từ point cloud theo bảng kích thước" if known_class
                             else "Cuboid 3D: tên label không có trong bảng kích thước, tool chưa đoán được class này"),
                        source="bảng kích thước của guideline" if lidar.parse_size_table(markdown) else "bảng mặc định (guideline 3D Cuboid)",
                        status="ok" if known_class else "warn",
@@ -459,7 +459,7 @@ def build(task_labels: list[dict], profiles: dict[str, dict], *, project: Option
                 if shape:
                     entry["shape"] = shape
                 used_profiles.add(known_profile["id"])
-                row.update(how=f"SAM3 tìm '{', '.join(entry.get('prompts') or []) or name}' (theo profile '{known_profile.get('title', known_profile['id'])}')",
+                row.update(how=f"Model tìm '{', '.join(entry.get('prompts') or []) or name}' (theo profile '{known_profile.get('title', known_profile['id'])}')",
                            source="profile có sẵn")
             else:
                 prompts = [str(p).strip() for p in hint.get("prompts") or [] if str(p).strip()][:3]
@@ -482,7 +482,7 @@ def build(task_labels: list[dict], profiles: dict[str, dict], *, project: Option
                     if source in ("tên label", "") or not prompts:
                         entry["prompts"] = list(dict.fromkeys(extra + prompts))[:3]
                     row["details"].append({"name": "cách dựng hình", "text": STRATEGY_TEXT[strategy]})
-                row.update(how=f"SAM3 tìm '{', '.join(prompts)}'" if prompts else "Chưa có prompt tiếng Anh: điền ở tab Label",
+                row.update(how=f"Model tìm '{', '.join(prompts)}'" if prompts else "Chưa có prompt tiếng Anh: điền ở tab Label",
                            source=source, status="ok" if prompts else "bad")
             min_px = hint.get("min_px") or min_size_px(markdown, name)
             if min_px:

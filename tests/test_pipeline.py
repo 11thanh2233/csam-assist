@@ -175,7 +175,7 @@ def test_bad_prompt_is_skipped_with_warning(store):
     profile = store.get("generic", [l["name"] for l in labels])
     cfgs = resolve_labels(profile, labels)
     script = {
-        "biển báo giao thông đường bộ": ValueError("prompt quá dài cho SAM3 (36 token, tối đa 32)"),
+        "biển báo giao thông đường bộ": ValueError("prompt quá dài cho model (36 token, tối đa 32)"),
         "car": [(rect(100, 100, 300, 300), 0.9)],
     }
     result = pipeline.propose(ScriptedEngine(script), {}, np.zeros((H, W, 3), np.uint8), profile, cfgs, [])
@@ -221,7 +221,7 @@ def test_double_yellow_two_outer_edges_full_length(store):
 
 
 def test_two_single_strips_become_double(store):
-    """SAM3 trả hai nét song song cho prompt vạch đơn -> chuyển sang vạch đôi cùng màu."""
+    """Model trả hai nét song song cho prompt vạch đơn -> chuyển sang vạch đôi cùng màu."""
     strips = []
     for x in (600, 620):
         canvas = np.zeros((H, W), np.uint8)

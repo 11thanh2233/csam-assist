@@ -114,7 +114,7 @@ def parse_pcd(data: bytes) -> np.ndarray:
 
 
 def read_points(data: bytes, name: str = "") -> np.ndarray:
-    """Point cloud từ dữ liệu CVAT trả về: PCD, .bin (x, y, z, cường độ float32) hoặc zip chứa một trong hai."""
+    """Point cloud từ dữ liệu trang gán nhãn trả về: PCD, .bin (x, y, z, cường độ float32) hoặc zip chứa một trong hai."""
     if data[:2] == b"PK":
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             inner = next((n for n in z.namelist() if n.lower().endswith((".pcd", ".bin"))), None)
@@ -715,7 +715,7 @@ def detect(points: np.ndarray, labels: dict[str, int], table: dict[str, list], r
 
 
 def cvat_points(center, size, yaw) -> list[float]:
-    """Cuboid của CVAT 3D: vị trí (3), góc quay rx, ry, rz (3), kích thước (3), rồi 7 số 0."""
+    """Cuboid của trang gán nhãn 3D: vị trí (3), góc quay rx, ry, rz (3), kích thước (3), rồi 7 số 0."""
     return [round(float(v), 4) for v in (*center, 0.0, 0.0, yaw, *size)] + [0.0] * 7
 
 

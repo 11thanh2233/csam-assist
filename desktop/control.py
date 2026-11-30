@@ -29,7 +29,7 @@ from .paths import Paths
 
 DEFAULT_SITES = [
     {"name": "CVAT edufun", "url": "https://cvat.edufun.ai", "platform": "cvat"},
-    {"name": "CVAT trên máy này", "url": "http://localhost:8080", "platform": "cvat"},
+    {"name": "Trang gán nhãn trên máy này", "url": "http://localhost:8080", "platform": "cvat"},
 ]
 # Nền tảng gán nhãn panel hỗ trợ. Mỗi nền tảng cần một bộ chuyển đổi riêng trong panel (đọc ảnh, ghi nhãn);
 # hiện mới có CVAT. Nền tảng khác sẽ thêm vào đây khi có bộ chuyển đổi.
@@ -634,7 +634,7 @@ class ControlApi:
 
     # ------------------------------------------------------ CVAT trên máy này ---
     def cvat_local_check(self, url):
-        """Máy đã sẵn sàng chạy CVAT local chưa: WSL2, Docker, container CVAT, CVAT trả lời."""
+        """Máy đã sẵn sàng chạy trang gán nhãn local chưa: WSL2, Docker, container trang gán nhãn, trang gán nhãn trả lời."""
         self.cvat_local_pending = ""
         res = cvat_local.check(url, cvat_dir=self._settings.data.get("cvat_dir", ""))
         res["cvat_dir"] = self._settings.data.get("cvat_dir", "")
@@ -643,7 +643,7 @@ class ControlApi:
 
     def cvat_local_start(self, url):
         if not cvat_local.is_this_machine(url):
-            return {"ok": False, "message": "Chỉ khởi động được CVAT chạy trên chính máy này."}
+            return {"ok": False, "message": "Chỉ khởi động được trang gán nhãn chạy trên chính máy này."}
         started = self._cvat_starter.start(url, self._settings.data.get("cvat_dir", ""))
         return {"ok": True, "already": not started}
 
@@ -655,12 +655,12 @@ class ControlApi:
         return True
 
     def cvat_local_pick_dir(self):
-        """Chọn thư mục CVAT đã clone về (có docker-compose.yml) để app chạy docker compose up -d."""
+        """Chọn thư mục trang gán nhãn đã clone về (có docker-compose.yml) để app chạy docker compose up -d."""
         folder = self._pick_folder() if self._pick_folder else None
         if not folder:
             return {"ok": False, "message": ""}
         if not cvat_local._has_compose(folder):
-            return {"ok": False, "message": "Thư mục này không có docker-compose.yml của CVAT."}
+            return {"ok": False, "message": "Thư mục này không có docker-compose.yml của trang gán nhãn."}
         self._settings.data["cvat_dir"] = str(folder)
         self._settings.save()
         return {"ok": True, "cvat_dir": str(folder)}
@@ -795,7 +795,7 @@ class ControlApi:
         if not origin:
             return {"ok": False, "message": "Địa chỉ không hợp lệ. Ví dụ: https://cvat.ten-mien.com hoặc localhost:8080"}
         warn = "" if origin.startswith("https://") or is_local(origin) else \
-            "Trang dùng http (không mã hoá) trên mạng ngoài: mật khẩu CVAT có thể bị đọc trộm. Nên dùng https."
+            "Trang dùng http (không mã hoá) trên mạng ngoài: mật khẩu trang gán nhãn có thể bị đọc trộm. Nên dùng https."
         sites = [s for s in self._settings.data["sites"] if normalize_site(s["url"]) != origin]
         sites.append({"name": (name or "").strip()[:60] or origin, "url": origin, "platform": "cvat"})
         self._settings.data["sites"] = sites
@@ -813,7 +813,7 @@ class ControlApi:
         if origin not in self._settings.origins():
             return {"ok": False, "message": "Địa chỉ chưa có trong danh sách."}
         if not skip_local_check and cvat_local.is_this_machine(origin) and not cvat_local.http_ok(origin, 2):
-            return {"ok": False, "local_down": True, "url": origin, "message": "CVAT trên máy này chưa chạy."}
+            return {"ok": False, "local_down": True, "url": origin, "message": "Trang gán nhãn trên máy này chưa chạy."}
         if self._backend.state in ("stopped", "error", "missing") and (self._comps.status()["ready"] or getattr(self._backend, 'remote', None)):
             self._backend.start()
         self._open_site(origin)
@@ -928,7 +928,7 @@ class ControlApi:
 
     # ------------------------------------------------------------ job gần đây ---
     def _record_visit(self, url):
-        """Gọi khi cửa sổ CVAT mở một trang: nhớ địa chỉ gần nhất và các job vừa làm."""
+        """Gọi khi cửa sổ trang gán nhãn mở một trang: nhớ địa chỉ gần nhất và các job vừa làm."""
         origin = normalize_site(url)
         if origin not in self._settings.origins():
             return
@@ -947,9 +947,9 @@ class ControlApi:
 
     def open_job(self, url):
         if normalize_site(url) not in self._settings.origins() or not re.search(r"/tasks/\d+/jobs/\d+", url or ""):
-            return {"ok": False, "message": "Địa chỉ job không thuộc danh sách CVAT."}
+            return {"ok": False, "message": "Địa chỉ job không thuộc danh sách trang gán nhãn."}
         if cvat_local.is_this_machine(url) and not cvat_local.http_ok(url, 2):
-            return {"ok": False, "local_down": True, "url": url, "message": "CVAT trên máy này chưa chạy."}
+            return {"ok": False, "local_down": True, "url": url, "message": "Trang gán nhãn trên máy này chưa chạy."}
         if self._backend.state in ("stopped", "error") and self._comps.status()["ready"]:
             self._backend.start()
         self._open_site(url)
@@ -1044,8 +1044,8 @@ class ControlApi:
 
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_NAME = "SAM3 Label Assist"
-LEGACY_RUN_NAMES = ("SAM3 CVAT Assist",)    # tên trước 0.9.1: bản cũ đã bật tự chạy thì vẫn nhận ra, và được dọn khi bật/tắt lại
+RUN_NAME = "Label Assist"
+LEGACY_RUN_NAMES = ("SAM3 Label Assist", "SAM3 CVAT Assist")    # tên trước 0.9.1: bản cũ đã bật tự chạy thì vẫn nhận ra, và được dọn khi bật/tắt lại
 
 
 def _launcher() -> str:

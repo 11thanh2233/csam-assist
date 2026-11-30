@@ -403,8 +403,8 @@ const mod = new Function('S', src.slice(start, end) + '\nreturn { smartTrackDete
     out = subprocess.run([node, "-e", js, str(ROOT / "userscript" / "sam3-cvat-assist.user.js")], capture_output=True, text=True, timeout=60)
     res = json.loads(out.stdout.strip().splitlines()[-1])
     assert res["covered"] == 150, "frame nào cũng có kết quả"
-    assert res["smoothRan"] <= 30, f"đoạn chuyển động đều: chạy SAM3 ít hơn một nửa số frame ({res['smoothRan']}/60)"
-    assert res["worst"] >= 0.85, "chỗ nội suy vẫn sát kết quả SAM3"
+    assert res["smoothRan"] <= 30, f"đoạn chuyển động đều: chạy model ít hơn một nửa số frame ({res['smoothRan']}/60)"
+    assert res["worst"] >= 0.85, "chỗ nội suy vẫn sát kết quả model"
     assert res["ran"] < 150
 
 
@@ -428,7 +428,7 @@ def test_sam3_half_precision_choice():
     e.device = "cpu"
     assert e._pick_dtype(Torch) == "f32", "CPU luôn fp32"
     e.device, e._requested_dtype = "cuda", "float32"
-    assert e._pick_dtype(Torch) == "f32", "SAM3_DTYPE=float32 để về như cũ"
+    assert e._pick_dtype(Torch) == "f32", "model_DTYPE=float32 để về như cũ"
 
 
 def test_guide_notes_keep_visibility_rules():

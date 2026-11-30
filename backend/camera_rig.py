@@ -31,7 +31,7 @@ PRESETS: dict[str, dict[str, tuple[float, float]]] = {
 PRESET_NAMES = {"nuscenes": "nuScenes (6 camera)", "kitti": "KITTI (4 camera)", "waymo": "Waymo (8 camera)"}
 # tên khác của cùng một hướng, để khớp preset chặt hơn
 SIDE_ALIAS = {"left": "left", "right": "right", "trai": "left", "phai": "right"}
-TIER_NAMES = {"cvat": "theo dữ liệu CVAT", "calibration": "theo hiệu chỉnh của bạn", "preset": "theo bộ cảm biến chuẩn",
+TIER_NAMES = {"cvat": "theo dữ liệu trang gán nhãn", "calibration": "theo hiệu chỉnh của bạn", "preset": "theo bộ cảm biến chuẩn",
               "name": "đoán theo tên camera", "guess": "đoán (một camera)", "fitted": "căn từ box mẫu", "none": "chưa có"}
 
 
@@ -263,7 +263,7 @@ def calibrate(images: list[tuple[str, Any]], objects: list[dict], search: Callab
 
 
 def sam3_search(engine, images: list[tuple[str, Any]], prompts: dict[str, str]) -> Callable[[str, str], list[tuple[float, float, float]]]:
-    """Bộ dò dùng SAM3 đã nạp sẵn (dùng khi bạn đang ở job 2D hoặc SAM3 còn trong VRAM)."""
+    """Bộ dò dùng model đã nạp sẵn (dùng khi bạn đang ở job 2D hoặc model còn trong VRAM)."""
     by_name = dict(images)
     cache: dict[tuple[str, str], list] = {}
     states: dict[str, Any] = {}

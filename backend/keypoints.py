@@ -436,7 +436,7 @@ def face_proposals(image: np.ndarray, cfgs: list[dict], rules: dict, face, warni
 
 
 def find_occluders(engine: Engine, state: Any, rules: dict, warnings: list[str]) -> list[tuple[str, np.ndarray]]:
-    """Vật che mặt (kính râm, tay, khẩu trang...) do SAM3 tìm: điểm nằm dưới chúng không thể là Visible."""
+    """Vật che mặt (kính râm, tay, khẩu trang...) do model tìm: điểm nằm dưới chúng không thể là Visible."""
     out = []
     # 0.9.5: profile không ghi vật che thì dùng danh sách chung (mũ trùm mắt, ria che môi... hình 15, 16)
     for prompt in (rules.get("face") or {}).get("occluders") or DEFAULT_OCCLUDERS:

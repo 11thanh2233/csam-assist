@@ -966,7 +966,7 @@ def interactive(
             add_flag(best.flags, "UNCERTAIN_BOUNDARY", "Kết quả lệch nhiều so với hộp bạn vẽ.")
         dets = [best]
     if not dets:
-        warnings.append("SAM3 không tìm thấy đối tượng trong hộp. Thử vẽ hộp sát hơn.")
+        warnings.append("Model không tìm thấy đối tượng trong hộp. Thử vẽ hộp sát hơn.")
     if cfg["shape"] == "polyline":
         items = build_lanes(dets, image, rules, {norm(cfg["name"]): cfg})
         proposals = lanes_to_proposals(items, width, height)

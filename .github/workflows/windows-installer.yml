@@ -218,7 +218,7 @@ jobs:
         run: |
           $setup = (Get-ChildItem dist\*.exe)[0].FullName
           Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=install.log" -Wait
-          $app = "$env:LOCALAPPDATA\Programs\SAM3 Label Assist"
+          $app = "$env:LOCALAPPDATA\Programs\Label Assist"
           if (-not (Test-Path "$app\SAM3 Assist.exe")) { Get-Content install.log -Tail 40; throw "chưa cài được" }
           & "$app\runtime\python.exe" -I -X utf8 -c "import desktop.components as c, desktop.paths as p; m = c.load_manifest(p.Paths()); print('manifest', m['version'], m['torch']['cuda_index'])"
           if ($LASTEXITCODE -ne 0) { throw "app đã cài không chạy" }
@@ -316,4 +316,4 @@ jobs:
           # Một file exe. App 0.9.0 trở về trước tìm bộ cài tên cũ nên không tự cập nhật được: chúng hiện nút
           # "Mở trang Releases" để tải tay (một lần), từ 0.9.1 trở đi tự cập nhật bình thường.
           gh release create $env:GITHUB_REF_NAME $exe build\app\desktop\manifest.lock.json build\build-info.json `
-            --title "SAM3 Label Assist $env:VERSION" --notes-file notes.md
+            --title "Label Assist $env:VERSION" --notes-file notes.md

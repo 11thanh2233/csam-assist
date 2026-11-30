@@ -130,7 +130,7 @@ async function scenario(frameBytes) {
   const frameInput = doc.querySelector('.cvat-player-frame-selector input');
 
   await until(() => button('Gợi ý nhãn') && !button('Gợi ý nhãn').disabled, 'panel sẵn sàng: ' + status());
-  assert.ok(calls.some((c) => c.path === '/resolve' && c.body.user === 'an.nguyen'), 'gửi tên người dùng CVAT để tự học theo người');
+  assert.ok(calls.some((c) => c.path === '/resolve' && c.body.user === 'an.nguyen'), 'gửi tên người dùng trang gán nhãn để tự học theo người');
 
   // 15. Hướng dẫn lần đầu
   assert.ok(root.querySelector('.tour'), 'hiện hướng dẫn lần đầu');

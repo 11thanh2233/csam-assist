@@ -1,4 +1,4 @@
-# SAM3 Label Assist
+# Label Assist
 
 > Trước bản 0.9.1 tên là **SAM3 CVAT Assist**. Đổi tên vì tool sẽ hỗ trợ cả các nền tảng gán nhãn khác ngoài CVAT.
 
@@ -102,7 +102,7 @@ Chưa có GPU vẫn thử được giao diện: backend có chế độ `mock` t
 ### Cách nhanh trên Windows: bộ cài `.exe` (từ bản 0.6.0)
 
 Tải `SAM3-Label-Assist-Setup-<bản>.exe` ở mục **Releases** của repo (từ 0.7.0 app tự báo và tự cập nhật bản mới), chạy, làm theo trình tải ở bước cuối
-(giấy phép SAM, token Hugging Face, chọn thành phần). Xong là mở **SAM3 Label Assist** từ Desktop: bảng điều khiển
+(giấy phép SAM, token Hugging Face, chọn thành phần). Xong là mở **Label Assist** từ Desktop: bảng điều khiển
 mở CVAT trong cửa sổ riêng, bảng của tool tự hiện. Không cần Python, PowerShell hay Tampermonkey. Chi tiết, dung
 lượng, cách gỡ và các biện pháp an toàn: [docs/DESKTOP.md](docs/DESKTOP.md).
 
@@ -225,7 +225,7 @@ và đang mở một job.
 
 **Thêm một CVAT khác** (ví dụ `https://cvat.truong-abc.edu.vn`), chọn một trong hai cách:
 
-- **Không mất khi cài lại script (nên dùng):** Tampermonkey > bấm vào script **SAM3 Label Assist** > tab
+- **Không mất khi cài lại script (nên dùng):** Tampermonkey > bấm vào script **Label Assist** > tab
   **Settings** > mục **Includes/Excludes** > ô **User matches** > thêm `https://cvat.truong-abc.edu.vn/*`
   > **Save**.
 - **Sửa trong code:** mở script trong Tampermonkey. Ở đầu file có sẵn các dòng mẫu:

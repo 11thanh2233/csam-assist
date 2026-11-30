@@ -96,7 +96,7 @@ def test_docx_bbox_guideline_is_understood():
 
 
 def test_vietnamese_label_names_need_an_english_prompt():
-    md = I.read_document("g.md", "| Nhóm | CVAT shape | Class |\n|---|---|---|\n| Xe | Bounding box | xe máy, ô tô, truck |\n".encode())
+    md = I.read_document("g.md", "| Nhóm | trang gán nhãn shape | Class |\n|---|---|---|\n| Xe | Bounding box | xe máy, ô tô, truck |\n".encode())
     a = I.analyze(md, "Xe_Guideline.md", lambda n: None)
     by = {l["name"]: l for l in a["labels"]}
     assert by["xe máy"]["prompts"] == [] and by["truck"]["prompts"] == ["truck"]

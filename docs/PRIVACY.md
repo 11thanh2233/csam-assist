@@ -2,7 +2,7 @@
 
 *English below.*
 
-SAM3 Label Assist không thu thập dữ liệu sử dụng, không có telemetry, không gửi gì về cho người phát triển.
+Label Assist không thu thập dữ liệu sử dụng, không có telemetry, không gửi gì về cho người phát triển.
 Ảnh, nhãn và dữ liệu tự học ở trên máy bạn, trừ khi bạn tự bật một tính năng bên dưới.
 
 ## App kết nối ra ngoài khi nào
@@ -44,7 +44,7 @@ máy và danh sách thành phần. Gói không có token, API key, cookie đăng
 
 ## English
 
-SAM3 Label Assist collects no usage data, has no telemetry and sends nothing to its developer. Your images, labels and
+Label Assist collects no usage data, has no telemetry and sends nothing to its developer. Your images, labels and
 learning data stay on your computer unless you turn on one of the features below.
 
 | Connects to | When | What is sent | Can be turned off |

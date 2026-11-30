@@ -157,7 +157,7 @@ def test_about_lists_licenses_and_only_opens_listed_https_pages(tmp_path, monkey
     api = control.ControlApi.__new__(control.ControlApi)
     api._paths = type("P", (), {"app": ROOT})()
     about = control.ControlApi.about.__wrapped__(api)
-    assert about["version"] == control.__version__ and about["tool"]["name"] == "SAM3 Label Assist"
+    assert about["version"] == control.__version__ and about["tool"]["name"] == "Label Assist"
     opened = []
     monkeypatch.setattr(webbrowser, "open", opened.append)
     assert control.ControlApi.open_url_fixed.__wrapped__(api, "m", 0) and opened == [data["models"][0]["url"]]

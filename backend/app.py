@@ -84,7 +84,7 @@ async def lifespan(_: FastAPI):
     def make_engine():
         # 0.9.6: nạp lại SAM3 ảnh thì nhả SAM3 Video trước (hai model SAM3 cùng nằm trên GPU dễ tràn VRAM)
         if rt.video is not None and rt.video.engine is not None:
-            rt.video.release("nạp lại SAM3 ảnh")
+            rt.video.release("nạp lại model ảnh")
         return create_engine(settings)
 
     rt.engine = EngineProxy(make_engine, settings.idle_unload_min, on_unload)
@@ -123,12 +123,12 @@ async def lifespan(_: FastAPI):
     rt.wholebody = rt.res.register("wholebody", LazyEngine(lambda: create_wholebody(mock, settings.wholebody_model),
                                                            "pose toàn thân (RTMW)" if not mock else "pose toàn thân (giả lập)", 0))
     if settings.host not in ("127.0.0.1", "localhost") and not settings.api_key:
-        log.warning("Backend mở ra ngoài máy này nhưng chưa đặt SAM3_API_KEY. Hãy đặt API key.")
+        log.warning("Backend mở ra ngoài máy này nhưng chưa đặt model_API_KEY. Hãy đặt API key.")
     yield
     watcher.stop.set()
 
 
-app = FastAPI(title="SAM3 Label Assist", version=__version__, lifespan=lifespan)
+app = FastAPI(title="Label Assist", version=__version__, lifespan=lifespan)
 # Không bật CORS: userscript gọi backend qua GM_xmlhttpRequest (không bị CORS chặn) và trang duyệt guideline
 # được backend phục vụ cùng origin. Bật CORS "*" sẽ cho MỌI trang web đang mở trong trình duyệt gọi được backend
 # (đọc ảnh, ghi/xoá profile, ghi guideline) khi chưa đặt API key.
@@ -145,7 +145,7 @@ async def local_host_only(request, call_next):
             from fastapi.responses import PlainTextResponse
 
             return PlainTextResponse(tr(f"Host '{host}' không được phép. Mở backend bằng http://127.0.0.1:{settings.port} "
-                                        "hoặc đặt SAM3_ALLOWED_HOSTS."), status_code=400)
+                                        "hoặc đặt model_ALLOWED_HOSTS."), status_code=400)
     return await call_next(request)
 
 
@@ -469,7 +469,7 @@ class LearnForgetReq(BaseModel):
 
 @app.post("/learn/events", dependencies=[Depends(require_key)])
 def learn_events(req: LearnEventsReq) -> dict:
-    """Userscript gửi lúc người dùng bấm Ghi: đề xuất đã ghi (kèm id CVAT) và đề xuất bị bỏ tick."""
+    """Userscript gửi lúc người dùng bấm Ghi: đề xuất đã ghi (kèm id trang gán nhãn) và đề xuất bị bỏ tick."""
     return {"recorded": learner_for(req.user).record(req.events)}
 
 
@@ -506,7 +506,7 @@ def learn_forget(req: LearnForgetReq) -> dict:
 
 # ---------------------------------------------------- đầu nối Label Studio ---
 def require_ls_auth(authorization: str = Header(default=""), x_api_key: str = Header(default="")) -> None:
-    """Label Studio chỉ gửi được Basic auth: password = SAM3_API_KEY (hoặc header X-API-Key như các endpoint khác)."""
+    """Label Studio chỉ gửi được Basic auth: password = model_API_KEY (hoặc header X-API-Key như các endpoint khác)."""
     if not settings.api_key or x_api_key == settings.api_key:
         return
     if authorization.lower().startswith("basic "):
@@ -516,7 +516,7 @@ def require_ls_auth(authorization: str = Header(default=""), x_api_key: str = He
             password = ""
         if password == settings.api_key:
             return
-    raise HTTPException(status_code=401, detail="Sai hoặc thiếu key (Label Studio: Basic auth, password = SAM3_API_KEY).")
+    raise HTTPException(status_code=401, detail="Sai hoặc thiếu key (Label Studio: Basic auth, password = model_API_KEY).")
 
 
 class LsPredictReq(BaseModel):
@@ -612,7 +612,7 @@ def data_rank(req: RankReq) -> dict:
 
 @app.post("/data/search", dependencies=[Depends(require_key)])
 def data_search(req: SearchReq) -> dict:
-    """Tìm frame bằng chữ (tiếng Anh) bằng SAM3. Panel gửi từng lô ảnh để có tiến độ và dừng được."""
+    """Tìm frame bằng chữ (tiếng Anh) bằng model. Panel gửi từng lô ảnh để có tiến độ và dừng được."""
     images = [(f.frame, decode_image(f.image_b64)) for f in req.frames]
     return {"query": req.query, "matches": datatools.search(rt.engine, images, req.query.strip(), req.threshold)}
 
@@ -806,7 +806,7 @@ def propose(req: ProposeReq) -> dict:
 
 
 def propose_mixed(req: ProposeReq, profile: dict, cfgs: list[dict], image: np.ndarray, state: Any) -> dict:
-    """Profile của project: box/polygon/polyline bằng SAM3, skeleton bằng model tư thế/mặt, tag bằng luật tag ảnh."""
+    """Profile của project: box/polygon/polyline bằng model, skeleton bằng model tư thế/mặt, tag bằng luật tag ảnh."""
     from . import tags as tagrules
 
     started = time.time()
@@ -868,7 +868,7 @@ def llm_review(req: ProposeReq, profile: dict, cfgs: list[dict], image: np.ndarr
 
 
 def fill_missing(state: Any, image: np.ndarray, profile: dict, cfgs: list[dict], missing: list[dict], proposals: list[dict]) -> int:
-    """Vật Claude thấy bị sót: SAM3 vẽ lại trong khung Claude chỉ, rồi dựng hình theo kiểu của label."""
+    """Vật Claude thấy bị sót: model vẽ lại trong khung Claude chỉ, rồi dựng hình theo kiểu của label."""
     if not missing:
         return 0
     h, w = image.shape[:2]
@@ -890,7 +890,7 @@ def fill_missing(state: Any, image: np.ndarray, profile: dict, cfgs: list[dict],
         mask = G.clean_mask(best.mask.astype(bool))
         mbox = G.mask_bbox(mask) or box
         det = pipeline.Det(cfg, mask, float(best.score), "claude", mbox)
-        pipeline.add_flag(det.flags, "LLM_ADDED", "Claude thấy vật này bị sót; SAM3 vẽ lại trong vùng Claude chỉ. Kiểm tra kỹ."
+        pipeline.add_flag(det.flags, "LLM_ADDED", "Claude thấy vật này bị sót; model vẽ lại trong vùng Claude chỉ. Kiểm tra kỹ."
                           + (f" ({m['why']})" if m.get("why") else ""))
         (lanes if cfg["shape"] == "polyline" else dets).append(det)
     new = pipeline.objects_to_proposals(dets, w, h, rules, [])
@@ -1205,7 +1205,7 @@ def _video_tracker():
         if rt.engine is not None and rt.engine.name == "mock":
             from .engines.sam3_video import MockVideoTracker
 
-            rt.video = rt.res.register("video", LazyEngine(lambda: MockVideoTracker(rt.engine).load(), "SAM3 Video (giả lập)", 4000))
+            rt.video = rt.res.register("video", LazyEngine(lambda: MockVideoTracker(rt.engine).load(), "Model video (giả lập)", 4000))
         else:
             from .engines.sam3_video import Sam3VideoTracker
 
@@ -1214,16 +1214,16 @@ def _video_tracker():
     if rt.video.engine is None and hasattr(rt.engine, "unload") and getattr(rt.engine, "name", "") != "mock":
         # 0.9.4: hai model SAM3 cùng nằm trên GPU dễ đầy VRAM (Windows mượn RAM thường, chạy chậm hàng chục lần):
         # nhả model gợi ý nhãn trước khi nạp SAM3 Video; lần gợi ý sau tự nạp lại.
-        rt.engine.unload("nạp SAM3 Video")
+        rt.engine.unload("nạp Model video")
     tracker = rt.video.get()
     if tracker is None:
-        raise HTTPException(status_code=400, detail=f"Không dùng được SAM3 Video: {rt.video.error}. Tool chuyển về cách theo dõi thường.")
+        raise HTTPException(status_code=400, detail=f"Không dùng được Model video: {rt.video.error}. Tool chuyển về cách theo dõi thường.")
     return tracker
 
 
 @app.post("/track/video/start", dependencies=[Depends(require_key)])
 def track_video_start(req: TrackVideoStartReq) -> dict:
-    """Theo dõi bằng SAM3 Video (thử nghiệm): mở phiên với prompt của các label đang bật."""
+    """Theo dõi bằng Model video (thử nghiệm): mở phiên với prompt của các label đang bật."""
     _, _, cfgs = context(req, "track")
     prompts = sorted({p for c in cfgs if c["enabled"] and c["supported"] for p in c.get("prompts") or []})
     if not prompts:
@@ -1232,8 +1232,8 @@ def track_video_start(req: TrackVideoStartReq) -> dict:
     try:
         return {"session_id": tracker.start(prompts), "engine": tracker.name, "prompts": prompts}
     except Exception as exc:  # noqa: BLE001 - thiếu VRAM, bản transformers khác API...
-        log.warning("SAM3 Video không mở được phiên: %s", exc)
-        raise HTTPException(status_code=400, detail=f"Không dùng được SAM3 Video: {type(exc).__name__}: {str(exc)[:300]}") from exc
+        log.warning("Model video không mở được phiên: %s", exc)
+        raise HTTPException(status_code=400, detail=f"Không dùng được Model video: {type(exc).__name__}: {str(exc)[:300]}") from exc
 
 
 @app.post("/track/video/frames", dependencies=[Depends(require_key)])
@@ -1255,16 +1255,16 @@ def track_video_frames(req: TrackVideoFramesReq) -> dict:
         raise
     except Exception as exc:  # noqa: BLE001
         tracker.end(req.session_id)
-        log.warning("SAM3 Video lỗi giữa chừng: %s", exc)
+        log.warning("Model video lỗi giữa chừng: %s", exc)
         if is_cuda_fault(exc):
             raise
-        raise HTTPException(status_code=400, detail=f"SAM3 Video lỗi: {type(exc).__name__}: {str(exc)[:300]}") from exc
+        raise HTTPException(status_code=400, detail=f"Model video lỗi: {type(exc).__name__}: {str(exc)[:300]}") from exc
     return {"profile_id": profile["id"], "frames": out, "warnings": []}
 
 
 @app.post("/track/cancel", dependencies=[Depends(require_key)])
 def track_cancel(req: TrackVideoEndReq) -> dict:
-    """Panel bỏ cuộc (hết giờ, bấm Dừng): backend dừng phiên SAM3 Video ngay ở frame kế tiếp, không giữ GPU (0.9.4)."""
+    """Panel bỏ cuộc (hết giờ, bấm Dừng): backend dừng phiên Model video ngay ở frame kế tiếp, không giữ GPU (0.9.4)."""
     if req.session_id:
         rt.cancelled.add(req.session_id)
         if len(rt.cancelled) > 50:
@@ -1463,7 +1463,7 @@ def _guide_summary(profile: dict, names: dict) -> Optional[dict]:
 
 @app.post("/lidar/detect", dependencies=[Depends(require_key)])
 def lidar_detect(req: LidarDetectReq) -> dict:
-    """Cuboid đề xuất cho từng frame point cloud (CVAT 3D). Có ảnh camera thì đối chiếu thêm bằng SAM3 (0.9.6)."""
+    """Cuboid đề xuất cho từng frame point cloud (Trang gán nhãn 3D). Có ảnh camera thì đối chiếu thêm bằng model (0.9.6)."""
     from . import lidar, lidar_assist
 
     profile, rule, table, info = _lidar_setup(req)
@@ -1548,7 +1548,7 @@ SAM3_3D_NEED_MB = 3500          # 0.9.9: SAM3 xem một ảnh camera cần kho�
 
 
 def _sam3_3d_need(total_mb: Optional[int] = None) -> int:
-    """Ngưỡng VRAM trống để nạp SAM3 ở job 3D (chế độ auto): số bạn đặt, không thì min(3.5 GB, 55% tổng VRAM)."""
+    """Ngưỡng VRAM trống để nạp model ở job 3D (chế độ auto): số bạn đặt, không thì min(3.5 GB, 55% tổng VRAM)."""
     if settings.sam3_3d_min_free_mb > 0:
         return settings.sam3_3d_min_free_mb
     if total_mb is None:
@@ -1563,7 +1563,7 @@ def _is_oom(exc: BaseException) -> bool:
 
 
 def _release_sam3_after_oom(where: str) -> str:
-    """0.9.9: SAM3 thiếu VRAM ở job 3D: nhả SAM3, dọn GPU, trả câu báo. Cuboid vẫn trả về như thường."""
+    """0.9.9: model thiếu VRAM ở job 3D: nhả model, dọn GPU, trả câu báo. Cuboid vẫn trả về như thường."""
     from .runtime_tools import free_cuda
 
     try:
@@ -1573,8 +1573,8 @@ def _release_sam3_after_oom(where: str) -> str:
     except Exception:  # noqa: BLE001
         pass
     free_cuda()
-    log.warning("Job 3D: SAM3 thiếu VRAM khi %s, đã nhả.", where)
-    return (f"Thiếu VRAM khi {where}: đã nhả SAM3, cuboid vẫn giữ nhưng chưa được đối chiếu ảnh camera. "
+    log.warning("Job 3D: model thiếu VRAM khi %s, đã nhả.", where)
+    return (f"Thiếu VRAM khi {where}: đã nhả model, cuboid vẫn giữ nhưng chưa được đối chiếu ảnh camera. "
             "Đóng bớt ứng dụng dùng GPU, hoặc cài RT-DETR ở trang Thành phần (nhẹ hơn nhiều).")
 
 
@@ -1585,9 +1585,9 @@ def _sam3_for_3d() -> tuple[bool, str]:
     from .runtime_tools import cuda_mem
 
     if rt.engine is None:
-        return False, "Backend chưa có engine SAM3: bỏ qua bước đối chiếu ảnh camera."
+        return False, "Backend chưa có engine model: bỏ qua bước đối chiếu ảnh camera."
     if settings.sam3_3d_mode == "off":
-        return False, ("Bạn đã tắt SAM3 cho job 3D (Cài đặt của app): bỏ đối chiếu ảnh camera. Cài RT-DETR ở trang "
+        return False, ("Bạn đã tắt model cho job 3D (Cài đặt của app): bỏ đối chiếu ảnh camera. Cài RT-DETR ở trang "
                        "Thành phần để vẫn lọc rác bằng ảnh.")
     if getattr(rt.engine, "loaded", True):
         return True, ""
@@ -1595,22 +1595,22 @@ def _sam3_for_3d() -> tuple[bool, str]:
         m = cuda_mem() or {}
         free, need = m.get("free_mb"), _sam3_3d_need(m.get("total_mb"))
         if free is None:
-            return False, ("Không đọc được VRAM (máy không có GPU NVIDIA?): không nạp SAM3 cho job 3D. Chọn \"Luôn nạp "
-                           "SAM3\" trong Cài đặt của app nếu vẫn muốn, hoặc cài RT-DETR ở trang Thành phần.")
+            return False, ("Không đọc được VRAM (máy không có GPU NVIDIA?): không nạp model cho job 3D. Chọn \"Luôn nạp "
+                           "Model\" trong Cài đặt của app nếu vẫn muốn, hoặc cài RT-DETR ở trang Thành phần.")
         if free < need:
-            return False, (f"VRAM trống {free} MB < {need} MB: chưa nạp SAM3, bỏ đối chiếu ảnh camera. Đóng bớt ứng dụng "
-                           "dùng GPU, chọn \"Luôn nạp SAM3\" trong Cài đặt của app, hoặc cài RT-DETR ở trang Thành phần.")
+            return False, (f"VRAM trống {free} MB < {need} MB: chưa nạp model, bỏ đối chiếu ảnh camera. Đóng bớt ứng dụng "
+                           "dùng GPU, chọn \"Luôn nạp model\" trong Cài đặt của app, hoặc cài RT-DETR ở trang Thành phần.")
     try:
         rt.engine.ensure()
         return True, ""
     except Exception as exc:  # noqa: BLE001
         if _is_oom(exc):
-            return False, _release_sam3_after_oom("nạp SAM3")
-        return False, f"Không nạp được SAM3 cho đối chiếu camera: {str(exc)[:120]}"
+            return False, _release_sam3_after_oom("nạp model")
+        return False, f"Không nạp được model cho đối chiếu camera: {str(exc)[:120]}"
 
 
 def _camera_check_frame(images, objects, info, rule, offset, vision) -> dict:
-    """Đối chiếu cuboid của một frame với ảnh camera: bộ dò 2D ONNX trước (nhẹ, không đụng SAM3); không có thì SAM3."""
+    """Đối chiếu cuboid của một frame với ảnh camera: bộ dò 2D ONNX trước (nhẹ, không đụng model); không có thì model."""
     from . import camera_rig, lidar_assist, lidar_vision
 
     names = [n for n, _ in images]
@@ -1638,7 +1638,7 @@ def _camera_check_frame(images, objects, info, rule, offset, vision) -> dict:
         if not _is_oom(exc):
             raise
         return {"offset": offset, "offset_source": "none", "cameras": names, "engine": "skip",
-                "note": _release_sam3_after_oom("SAM3 xem ảnh camera")}
+                "note": _release_sam3_after_oom("model xem ảnh camera")}
     lidar_assist.apply_camera(objects, chk)
     chk["engine"] = "sam3"
     return chk
@@ -2123,7 +2123,7 @@ def guideline_approve(req: GuideApproveReq) -> dict:
 
 @app.post("/guideline/labels", dependencies=[Depends(require_key)])
 def guideline_labels(req: GuideLabelsReq) -> dict:
-    """Bộ label CVAT ứng với bản guideline: toàn bộ (để tạo task mới) và phần còn thiếu (để thêm vào task này)."""
+    """Bộ label ứng với bản guideline: toàn bộ (để tạo task mới) và phần còn thiếu (để thêm vào task này)."""
     view = None
     if req.labels is not None:
         view = guide_call(rt.guide.sync_labels, req.run_id, [l.model_dump() for l in req.labels])
@@ -2516,10 +2516,10 @@ def favicon() -> Response:
 def index() -> str:
     engine = getattr(rt.engine, "name", "?")
     device = getattr(rt.engine, "device", "?")
-    return tr(f"""<!doctype html><html lang="vi"><meta charset="utf-8"><title>SAM3 Label Assist</title>
+    return tr(f"""<!doctype html><html lang="vi"><meta charset="utf-8"><title>Label Assist</title>
 <body style="font-family:system-ui;max-width:640px;margin:48px auto;padding:0 16px;line-height:1.6">
-<h1>SAM3 Label Assist</h1>
+<h1>Label Assist</h1>
 <p>Backend đang chạy. Engine: <b>{engine}</b>, thiết bị: <b>{device}</b>, phiên bản {__version__}.</p>
 <p><a href="/sam3-cvat-assist.user.js">Cài userscript vào Tampermonkey</a></p>
-<p>Sau khi cài, mở một job trên CVAT. Panel "SAM3 Assist" hiện ở góc phải màn hình.</p>
+<p>Sau khi cài, mở một job trên trang gán nhãn. Panel "Label Assist" hiện ở góc phải màn hình.</p>
 </body></html>""")

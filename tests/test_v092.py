@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def test_windows_allow_text_selection_and_runs_are_marked():
     app = (ROOT / "desktop" / "app.py").read_text(encoding="utf-8")
-    assert app.count("text_select=True") == 2, "bảng điều khiển và cửa sổ CVAT đều bôi đen được"
+    assert app.count("text_select=True") == 2, "bảng điều khiển và cửa sổ trang gán nhãn đều bôi đen được"
     assert 'log.info("===== %s app %s starting =====' in app
     html = (ROOT / "desktop" / "ui" / "control.html").read_text(encoding="utf-8")
     assert "ok = await api().copy_text(text)" in html, "chép qua app trước"

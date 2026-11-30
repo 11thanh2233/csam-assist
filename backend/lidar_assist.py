@@ -51,7 +51,7 @@ def camera_key(name: str) -> Optional[str]:
 
 
 def read_context(data: bytes) -> list[tuple[str, np.ndarray]]:
-    """Ảnh camera của một frame: file zip của CVAT (nhiều ảnh) hoặc một ảnh. -> [(tên, ảnh RGB)]."""
+    """Ảnh camera của một frame: file zip của trang gán nhãn (nhiều ảnh) hoặc một ảnh. -> [(tên, ảnh RGB)]."""
     from PIL import Image
 
     out = []
@@ -93,7 +93,7 @@ def project(center: list[float], size: list[float], cams: list[dict], offset: fl
 
 
 def _masks_x(engine, state, prompt: str, width: int, height: int, thr: float = 0.35) -> list[tuple[float, float, float]]:
-    """Khoảng cột (0..1) của các vật SAM3 tìm thấy theo prompt, kèm điểm."""
+    """Khoảng cột (0..1) của các vật model tìm thấy theo prompt, kèm điểm."""
     out = []
     try:
         found = engine.segment_text(state, prompt, thr)
@@ -112,10 +112,10 @@ def engine_ready(engine) -> tuple[bool, str]:
     Trước đây job 3D nạp SAM3 ngay giữa request LiDAR, cùng lúc model 2D đang chạy -> tranh CUDA context và VRAM cạn
     giữa chừng, sinh `cudaErrorIllegalAddress`. Không nạp mới ở đây thì lỗi đó không còn đường phát sinh."""
     if engine is None:
-        return False, "Backend chưa có engine SAM3: bỏ qua bước đối chiếu ảnh camera."
+        return False, "Backend chưa có engine model: bỏ qua bước đối chiếu ảnh camera."
     if hasattr(engine, "loaded") and not engine.loaded:
-        return False, ("SAM3 đang không giữ trong VRAM (đã nhả cho job 3D). Đối chiếu ảnh camera cần SAM3 đã nạp sẵn: "
-                       "mở một job 2D dùng SAM3 rồi quay lại, hoặc đặt SAM3_IDLE_UNLOAD_MIN=0.")
+        return False, ("Model đang không giữ trong VRAM (đã nhả cho job 3D). Đối chiếu ảnh camera cần model đã nạp sẵn: "
+                       "mở một job 2D dùng model rồi quay lại, hoặc đặt model_IDLE_UNLOAD_MIN=0.")
     return True, ""
 
 

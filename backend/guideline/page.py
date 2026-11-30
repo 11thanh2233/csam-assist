@@ -1,4 +1,4 @@
-"""Trang sửa và duyệt bản guideline nháp (mở từ panel trên CVAT, chạy trên chính backend)."""
+"""Trang sửa và duyệt bản guideline nháp (mở từ panel, chạy trên chính backend)."""
 
 PAGE = r"""<!doctype html>
 <html lang="vi">

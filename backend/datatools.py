@@ -98,7 +98,7 @@ def keyframes(frames: list[dict], threshold: float = 0.06, max_gap: int = 30) ->
 
 
 def search(engine: Any, images: list[tuple[int, np.ndarray]], query: str, threshold: float = 0.35) -> list[dict]:
-    """Tìm frame chứa thứ được mô tả bằng chữ (tiếng Anh) bằng chính SAM3: điểm cao nhất và số vật khớp."""
+    """Tìm frame chứa thứ được mô tả bằng chữ (tiếng Anh) bằng chính model: điểm cao nhất và số vật khớp."""
     out = []
     for frame, image in images:
         state = engine.encode(image)

@@ -152,7 +152,7 @@ def crop(image: np.ndarray, box: list[float], pad: float = 0.25) -> np.ndarray:
 
 # --------------------------------------------------------------- lời nhắn ---
 SYSTEM = (
-    "You are a data-annotation reviewer checking proposals made by a labelling tool in CVAT. Follow the task's guideline "
+    "You are a data-annotation reviewer checking proposals made by a labelling tool. Follow the task's guideline "
     "and label list exactly. General rules:\n"
     "- occluded/outside are judged on THE OBJECT ITSELF: partly hidden but its shape/position can still be estimated -> "
     "occluded; only a tiny part is visible and it cannot be estimated -> outside (do not annotate). Two overlapping boxes "

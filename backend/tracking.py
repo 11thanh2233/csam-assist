@@ -151,7 +151,7 @@ def _center(b: np.ndarray) -> np.ndarray:
 
 
 def associate_by_id(frames: list[dict]) -> list[_Track]:
-    """Phát hiện đã mang ID của SAM3 Video: nối theo ID đó, không đoán bằng IoU/màu sắc."""
+    """Phát hiện đã mang ID của Model video: nối theo ID đó, không đoán bằng IoU/màu sắc."""
     tracks: dict[tuple, _Track] = {}
     for item in sorted(frames, key=lambda x: x["frame"]):
         f = int(item["frame"])
@@ -685,7 +685,7 @@ def static_track(frames: list[int], boxes: np.ndarray, start: int, stop: int, wi
 
 
 def video_dets(raw: list[dict], image: np.ndarray, cfgs: list[dict]) -> list[dict]:
-    """Kết quả SAM3 Video của một frame -> phát hiện cùng dạng /track/detect, giữ ID của model."""
+    """Kết quả Model video của một frame -> phát hiện cùng dạng /track/detect, giữ ID của model."""
     height, width = image.shape[:2]
     by_prompt: dict[str, dict] = {}
     for cfg in cfgs:

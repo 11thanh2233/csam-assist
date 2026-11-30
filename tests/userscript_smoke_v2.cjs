@@ -194,7 +194,7 @@ async function skeletonScenario(frameBytes) {
     assert.strictEqual(s.type, 'skeleton');
     assert.deepStrictEqual(s.points, []);
     assert.strictEqual(s.frame, 3);
-    assert.strictEqual(s.source, undefined, 'mặc định không ghi source (CVAT ghi manual)');
+    assert.strictEqual(s.source, undefined, 'mặc định không ghi source (Trang gán nhãn ghi manual)');
     assert.deepStrictEqual(s.elements.map((e) => e.label_id).sort(), l.sublabels.map((x) => x.id).sort());
     for (const e of s.elements) {
       assert.strictEqual(e.type, 'points');
@@ -250,7 +250,7 @@ async function trackingScenario(frameBytes) {
   // 0.9.5: chạy SAM3 theo keyframe + kiểm tra giữa khoảng: ít frame hơn mà track vẫn phủ đủ frame 0–11
   const fetched = store.calls.filter((c) => c.path.includes('/data?')).length;
   assert.ok(fetched >= 3 && fetched < 12, 'theo dõi thông minh lấy ít frame hơn: ' + fetched);
-  assert.match(status(), /SAM3 chạy \d+\/12 frame/);
+  assert.match(status(), /model chạy \d+\/12 frame/);
   assert.match(root.querySelector('ul').textContent, /#1 person · frame 0–11/);
   const rects = [...win.document.querySelectorAll('svg rect')];
   assert.ok(rects.length >= 1 && /#1/.test(win.document.querySelector('svg text').textContent), 'vẽ track trên frame đang xem');
@@ -443,7 +443,7 @@ async function videoScenario(frameBytes) {
   engine.value = 'sam3_video';
   engine.dispatchEvent(new page.win.Event('change'));
   button('Theo dõi 8 frame').click();
-  await until(() => /theo dõi bằng SAM3 Video/.test(status()), 'theo dõi SAM3 Video: ' + status());
+  await until(() => /theo dõi bằng Model video/.test(status()), 'theo dõi Model video: ' + status());
   assert.match(root.querySelector('ul').textContent, /#1 person · frame 0–7/);
   page.dom.window.close();
   return page.errors;
@@ -469,7 +469,7 @@ async function newLabelBatchScenario(frameBytes) {
   truck.checked = true;
   truck.dispatchEvent(new page.win.Event('change'));
   assert.match(body(), /Label cần gợi ý \(1\/2\)/);
-  assert.match(button('Gợi ý cho').textContent, /5 frame · 1 label/, 'job 6 frame, frame 3 đã xoá trong CVAT');
+  assert.match(button('Gợi ý cho').textContent, /5 frame · 1 label/, 'job 6 frame, frame 3 đã xoá');
   assert.strictEqual(root.querySelector('label.field select').value, 'label', 'mặc định: chỉ bỏ qua label frame đã có');
   button('Gợi ý cho').click();
   await until(() => /4 frame có 4 đề xuất, bỏ qua 1 frame đã có đủ các label đã chọn/.test(status()), 'gợi ý label mới: ' + status());
@@ -534,14 +534,14 @@ async function importScenario(frameBytes) {
   const other = openPage({ jobId: 50, frame: 0, stop: 3, mode: 'annotation', labels: [], origin: 'http://localhost:3000',
     html: '<!doctype html><body><div id="app">Ứng dụng khác</div></body>' }, frameBytes);
   await sleep(1500);
-  assert.strictEqual(other.win.document.getElementById('sam3-cvat-assist').style.display, 'none', 'trang không phải CVAT: không hiện panel');
+  assert.strictEqual(other.win.document.getElementById('sam3-cvat-assist').style.display, 'none', 'trang không phải trang gán nhãn: không hiện panel');
   other.dom.window.close();
 
   const labels = [{ id: 300, name: 'box', type: 'rectangle', color: '#33aa55', attributes: [], parent_id: null, has_parent: false }];
   const page = openPage({ jobId: 51, frame: 0, stop: 3, mode: 'annotation', labels, origin: 'http://localhost:8080' }, frameBytes);
   const { root, store, button, status, win } = page;
-  await until(() => button('Gợi ý nhãn') && !button('Gợi ý nhãn').disabled, 'panel trên CVAT local sẵn sàng: ' + status());
-  assert.ok(store.calls.length && store.calls.every((c) => c.path.startsWith('/api/')), 'gọi API của chính CVAT local');
+  await until(() => button('Gợi ý nhãn') && !button('Gợi ý nhãn').disabled, 'panel local sẵn sàng: ' + status());
+  assert.ok(store.calls.length && store.calls.every((c) => c.path.startsWith('/api/')), 'gọi API của chính trang gán nhãn local');
   button('Guideline').click();
   const headings = [...root.querySelectorAll('.sec-h > span, h2')].map((x) => x.textContent);
   assert.match(headings[0], /Profile cho project/);
@@ -554,7 +554,7 @@ async function importScenario(frameBytes) {
   await until(() => /Xem trước: Annotation Guideline: Hàng hoá trong kho/.test(root.querySelector('.body').textContent), 'xem trước: ' + status());
   const rows = () => [...root.querySelectorAll('table.labels tbody tr')];
   assert.deepStrictEqual(rows().map((r) => r.querySelector('input').value), ['box', 'pallet', 'xe nâng', 'area/walkway']);
-  assert.match(root.querySelector('.body').textContent, /chưa có prompt tiếng Anh cho SAM3 \(xe nâng\)/);
+  assert.match(root.querySelector('.body').textContent, /chưa có prompt tiếng Anh cho model \(xe nâng\)/);
   assert.match(root.querySelector('.body').textContent, /2 Issue type · 2 mục checklist/);
   // Điền prompt tiếng Anh cho "xe nâng"
   const prompt = rows()[2].querySelectorAll('input')[1];

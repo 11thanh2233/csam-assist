@@ -23,7 +23,7 @@ def walker(f):
 
 
 def cut(box, hidden):
-    """SAM3 chỉ thấy phần trên: `hidden` là phần chiều cao bị che từ dưới lên."""
+    """Model chỉ thấy phần trên: `hidden` là phần chiều cao bị che từ dưới lên."""
     return [box[0], box[1], box[2], box[3] - (box[3] - box[1]) * hidden]
 
 
@@ -112,7 +112,7 @@ def test_guideline_thresholds_are_read():
 
 # ----------------------------------------------------------------- tìm lại --
 def test_missed_frames_become_rescue_requests(store):
-    """Model bỏ sót người 10 frame giữa video, người vẫn ở giữa khung: xin SAM3 tìm lại ở vị trí dự đoán."""
+    """Model bỏ sót người 10 frame giữa video, người vẫn ở giữa khung: xin model tìm lại ở vị trí dự đoán."""
     frames = scenario(lambda f: None if 40 <= f < 50 else 0.0)
     result = run(store, frames)
     asked = sorted({r["frame"] for r in result["rescue"]})

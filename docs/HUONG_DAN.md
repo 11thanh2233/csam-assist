@@ -1,8 +1,8 @@
-# Hướng dẫn sử dụng SAM3 Label Assist
+# Hướng dẫn sử dụng Label Assist
 
 Dành cho người gán nhãn. Không cần biết lập trình. Đọc khoảng 10 phút.
 
-SAM3 Label Assist **gợi ý** nhãn bằng model SAM 3 ngay trong trang CVAT. Tool không tự ghi gì: bạn duyệt từng đề
+Label Assist **gợi ý** nhãn bằng model SAM 3 ngay trong trang CVAT. Tool không tự ghi gì: bạn duyệt từng đề
 xuất rồi mới bấm Ghi.
 
 **Nội dung**
@@ -47,7 +47,7 @@ xuất rồi mới bấm Ghi.
 
 ## 2. Mở CVAT và gán nhãn
 
-Mở **SAM3 Label Assist** từ Desktop hoặc menu Start.
+Mở **Label Assist** từ Desktop hoặc menu Start.
 
 **Mở CVAT:**
 

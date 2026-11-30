@@ -213,7 +213,7 @@ def test_custom_endpoints_without_enough_data(client, image_b64):
     t = client.post("/custom/train", json=body)
     assert t.status_code == 400 and "ít nhất 8 ảnh" in t.json()["detail"]
     prop = client.post("/propose", json=dict(body, image_b64=image_b64, use_custom=True)).json()
-    assert prop["proposals"] and "custom_labels" not in prop, "chưa có model dùng được: SAM3 làm như cũ"
+    assert prop["proposals"] and "custom_labels" not in prop, "chưa có model dùng được: model làm như cũ"
     assert client.post("/custom/clear", json=body).json()["dataset"]["images"] == 0
 
 

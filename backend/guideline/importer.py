@@ -359,7 +359,7 @@ def analyze(markdown: str, filename: str, prompt_lookup: Callable[[str], Optiona
                         "Thêm label bằng tay ở bảng bên dưới, mỗi dòng một label.")
     missing = [l["name"] for l in labels if not l["prompts"] and l["shape"] not in ("skeleton", "tag")]
     if missing:
-        warnings.append(f"{len(missing)} label chưa có prompt tiếng Anh cho SAM3 ({', '.join(missing[:6])}): điền vào cột Prompt, "
+        warnings.append(f"{len(missing)} label chưa có prompt tiếng Anh cho model ({', '.join(missing[:6])}): điền vào cột Prompt, "
                         "không thì tool sẽ không tự tìm được các label này.")
     if task == "keypoints":
         warnings.append("Guideline có skeleton: dùng mục 'Profile cho project' ở tab Guideline để tool ghép từng điểm với "
@@ -381,7 +381,7 @@ def analyze(markdown: str, filename: str, prompt_lookup: Callable[[str], Optiona
 
 
 def fill_prompts(labels: list[dict], prompt_lookup: Callable[[str], Optional[list[str]]]) -> None:
-    """Prompt tiếng Anh cho SAM3: lấy từ profile có sẵn nếu trùng tên; tên không dấu thì dùng tạm; tên có dấu thì để trống."""
+    """Prompt tiếng Anh cho model: lấy từ profile có sẵn nếu trùng tên; tên không dấu thì dùng tạm; tên có dấu thì để trống."""
     for label in labels:
         key = norm(label["name"])
         tail = key.split("/")[-1]
@@ -505,7 +505,7 @@ def read_taxonomy_json(data: bytes) -> list[dict]:
                 item["sublabels"] = [{k: v for k, v in c.items() if k in ("name", "color", "type", "attributes")} for c in children[item["id"]]]
     walk(doc)
     if not out:
-        raise ValueError("Không thấy label nào trong file JSON. Cần một danh sách có trường \"name\" (ví dụ JSON label ở tab Raw của task CVAT).")
+        raise ValueError("Không thấy label nào trong file JSON. Cần một danh sách có trường \"name\" (ví dụ JSON label ở tab Raw của task).")
     return list(out.values())
 
 
@@ -515,12 +515,12 @@ def analyze_taxonomy(data: bytes, filename: str, prompt_lookup: Callable[[str], 
     fill_prompts(labels, prompt_lookup)
     task, why = guess_task("", labels)
     stem = filename.rsplit(".", 1)[0]
-    lines = [f"# Taxonomy: {stem}", "", "| Label | CVAT shape | Định nghĩa |", "|---|---|---|"]
+    lines = [f"# Taxonomy: {stem}", "", "| Label | trang gán nhãn shape | Định nghĩa |", "|---|---|---|"]
     lines += [f"| {l['name']} | {l['shape']} | {l.get('definition', '')} |" for l in labels]
     warnings = []
     missing = [l["name"] for l in labels if not l["prompts"] and l["shape"] not in ("skeleton", "tag")]
     if missing:
-        warnings.append(f"{len(missing)} label chưa có prompt tiếng Anh cho SAM3 ({', '.join(missing[:6])}): điền vào cột Prompt.")
+        warnings.append(f"{len(missing)} label chưa có prompt tiếng Anh cho model ({', '.join(missing[:6])}): điền vào cột Prompt.")
     if task == "keypoints":
         warnings.append("Có label skeleton: tool tạo được label (giữ nguyên các điểm trong file) nhưng chưa tự sinh profile gợi ý cho skeleton.")
     return ({"id": slug(stem), "title": stem, "file": filename, "task": task, "task_reason": f"từ shape trong file taxonomy ({why})",
@@ -536,7 +536,7 @@ def slug(text: str) -> str:
 
 # ---------------------------------------------------------------- LLM -----
 LLM_SYSTEM = (
-    "Bạn giúp đưa một annotation guideline vào tool gán nhãn dùng SAM3. SAM3 tìm đối tượng bằng cụm từ TIẾNG ANH ngắn "
+    "Bạn giúp đưa một annotation guideline vào tool gán nhãn dùng model. Model tìm đối tượng bằng cụm từ TIẾNG ANH ngắn "
     "(1-3 từ, danh từ cụ thể nhìn thấy được, ví dụ 'car', 'traffic sign', 'road curb'). Chỉ trả về JSON."
 )
 
@@ -548,7 +548,7 @@ def llm_enrich(llm, markdown: str, analysis: dict) -> list[str]:
     current = [{"name": l["name"], "shape": l["shape"], "prompts": l["prompts"]} for l in analysis["labels"]]
     ask = (f"GUIDELINE:\n{markdown[:24000]}\n\nLABEL TOOL ĐÃ RÚT RA:\n{current}\n\n"
            "Trả về JSON: {\"labels\": [{\"name\": tên đúng như guideline, \"shape\": rectangle|polygon|polyline|mask|skeleton|points, "
-           "\"prompts\": [1-3 cụm tiếng Anh cho SAM3, rỗng nếu label chỉ suy ra được từ label khác], "
+           "\"prompts\": [1-3 cụm tiếng Anh cho model, rỗng nếu label chỉ suy ra được từ label khác], "
            "\"definition\": định nghĩa ngắn bằng tiếng Việt theo guideline}]}. Giữ nguyên tên label của guideline, thêm label tool bỏ sót.")
     data = parse_json(llm.complete(tr(LLM_SYSTEM), tr(ask), max_tokens=4000))
     notes = []
@@ -632,7 +632,7 @@ def knowledge_record(analysis: dict) -> dict:
 
 
 def cvat_labels(record: dict, task_labels: list[dict], lib) -> dict:
-    """Bộ label CVAT theo guideline đã nạp. Như phần soạn guideline: tool chỉ THÊM label còn thiếu, không xoá, không đổi."""
+    """Bộ label theo guideline đã nạp. Như phần soạn guideline: tool chỉ THÊM label còn thiếu, không xoá, không đổi."""
     from .draft import LABEL_PALETTE, skeleton_canon, skeleton_svg
 
     existing = {norm(l["name"]): l for l in task_labels}
@@ -661,7 +661,7 @@ def cvat_labels(record: dict, task_labels: list[dict], lib) -> dict:
             template = templates.get(key)
             if not template:
                 if key not in existing and key not in have_canon:
-                    notes.append(f"Chưa có mẫu skeleton cho '{label['name']}' (tên và vị trí các điểm): tạo label này bằng tay trong CVAT, "
+                    notes.append(f"Chưa có mẫu skeleton cho '{label['name']}' (tên và vị trí các điểm): tạo label này bằng tay, "
                                  "hoặc thêm mẫu vào mục skeletons của guideline_library/knowledge.yaml.")
                 continue
             spec["color"] = template.get("color") or spec["color"]
