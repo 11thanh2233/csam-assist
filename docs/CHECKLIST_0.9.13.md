@@ -1,4 +1,4 @@
-# Checklist 0.9.13 (đang làm, chưa phát hành)
+# Checklist 0.9.13 (2026-11-30)
 
 Nguồn: phản hồi sau 0.9.12 (ảnh job 2495 bước 3; job 8 `test_road_elem` tag camera; job có thuộc tính face / hand) và 3 extension 3D
 người dùng đưa vào (tác giả đã đồng ý cho gộp).

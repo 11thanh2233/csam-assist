@@ -3,6 +3,32 @@
 English version of `docs/CHANGELOG.md`: one `## <version>` section per release, same versions. The app shows these
 sections in the "What's new" box when the interface language is English, and the release notes on GitHub include both.
 
+## 0.9.13 (2026-11-30)
+
+New name, review of existing tags / label attributes, lane attributes measured from the image, learning from manual
+edits, 3D tools. Details in `docs/CHECKLIST_0.9.13.md` (Vietnamese).
+
+- **New name: Label Assist.** Interface text no longer mentions SAM3 / CVAT. Settings, tokens and auto-update are kept.
+- **3D job step 3:** **Select all (n)** / **Deselect all (n)** act on the list shown (any bucket); **Track / Shape**
+  filter; short Claude reasons (first sentence, full text on hover).
+- **Tags & attributes** (Suggest tab): **Review this frame** / **Check whole job** let Claude look at the image and
+  suggest fixes to frame tags and attributes of existing labels. Only values that differ are shown; nothing is written
+  until you tick it. Existing tags are now updated (before, only new ones could be created, so they were unticked).
+  Better fisheye detection, and camera names read from the file name (FV / RV / MVL / MVR).
+- **Lane / drivable:** direct / alternative picked by value name (before by order in the task, so some tasks were
+  swapped). Each lane line gets color, solid / dashed, single / double and position (ego_left / ego_right / left /
+  right) measured from the image, always flagged for review. Claude's prompt has road-scene conventions and reads
+  sign faces.
+- **Learning:** attributes you fix by hand after the tool writes, tags you add yourself, and the 3D cuboid sizes you
+  usually draw per class. Tracks more than 25% off your usual size get a note and move to Needs review; sizes are
+  never changed automatically.
+- **3D tools** (merged from 3 extensions, with their authors' consent): point size / brightness / color, distance
+  rings, selection lock, cuboid edge drag, snap to ground, rotate keeping the box (Alt+R / Alt+T), Shape ↔ Track,
+  copy cuboids, isolate points, camera highlight, fly mode (Z). The desktop app loads them; with Tampermonkey install
+  `/tools-3d.user.js` from the backend.
+- **Not yet checked on a real machine:** the 3D tools are only tested in a fake browser; tag / attribute review and
+  short reasons have not run against real Claude. Writes from Tags & attributes are not in the tool's Undo.
+
 ## 0.9.12 (2026-11-26)
 
 Patch: Claude in 3D jobs no longer reports "Claude's reply is not valid JSON". Details in `docs/CHECKLIST_0.9.12.md`

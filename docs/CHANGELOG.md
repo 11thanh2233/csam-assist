@@ -3,6 +3,28 @@
 Mỗi bản một mục `## <bản>`. App hiện các mục này trong khung "Có gì mới" sau khi cập nhật, và bước build lấy đúng
 mục của bản đang phát hành làm ghi chú trên GitHub Releases.
 
+## 0.9.13 (2026-11-30)
+
+Tên mới, rà tag / thuộc tính nhãn đã có, thuộc tính lane đo từ ảnh, tự học từ chỉnh tay, công cụ 3D. Chi tiết ở
+`docs/CHECKLIST_0.9.13.md`.
+
+- **Tên mới: Label Assist.** Chữ trên giao diện không còn nhắc SAM3 / CVAT. Cài đặt, token và tự cập nhật giữ nguyên.
+- **Bước 3 job 3D:** nút **Chọn hết (n)** / **Bỏ chọn hết (n)** áp lên danh sách đang hiện (rổ nào cũng được); lọc
+  **Track / Shape**; lý do của Claude ngắn (câu đầu, đầy đủ khi rê chuột).
+- **Tag & thuộc tính** (tab Gợi ý): **Rà frame này** / **Rà cả job** cho Claude xem ảnh và đề xuất sửa tag frame và
+  thuộc tính của nhãn đã có. Chỉ hiện giá trị khác hiện tại; bạn tick rồi mới ghi. Tag đã có giờ được cập nhật (trước
+  đây chỉ tạo mới nên bị bỏ tick). Nhận ảnh fisheye tốt hơn và đọc tên camera trong tên file (FV / RV / MVL / MVR).
+- **Lane / drivable:** direct / alternative chọn theo tên giá trị (trước theo thứ tự trong task nên có task bị đảo).
+  Mỗi vạch lane được đo màu, liền / đứt, đơn / đôi, vị trí (ego_left / ego_right / left / right); luôn đánh dấu cần
+  kiểm lại. Prompt Claude có quy ước cảnh đường và đọc mặt biển báo.
+- **Tự học:** thuộc tính bạn sửa tay sau khi tool ghi, tag bạn tự đánh, và cỡ cuboid 3D bạn hay đánh theo class.
+  Track lệch cỡ quen hơn 25% có ghi chú và chuyển sang rổ Cần xem; tool không tự đổi cỡ.
+- **Công cụ 3D** (gộp từ 3 extension, tác giả đã đồng ý): cỡ / độ sáng / màu điểm, vòng khoảng cách, khoá chọn, kéo
+  cạnh cuboid, đặt xuống đất, xoay giữ khung (Alt+R / Alt+T), đổi Shape ↔ Track, copy cuboid, chỉ giữ điểm quanh
+  cuboid, tô camera, chế độ bay (Z). App desktop tự chạy kèm; Tampermonkey cài thêm `/tools-3d.user.js` từ backend.
+- **Chưa kiểm trên máy thật:** công cụ 3D mới chỉ test trong trình duyệt giả; rà tag / thuộc tính và lý do ngắn chưa
+  chạy với Claude thật. Ghi bằng mục Tag & thuộc tính chưa hoàn tác được bằng nút Hoàn tác của tool.
+
 ## 0.9.12 (2026-11-26)
 
 Bản vá: Claude ở job 3D không còn báo "Claude trả lời không đúng định dạng JSON". Chi tiết ở `docs/CHECKLIST_0.9.12.md`.
