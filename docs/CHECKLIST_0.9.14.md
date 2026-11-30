@@ -1,4 +1,4 @@
-# Checklist 0.9.14 (đang làm, chưa phát hành)
+# Checklist 0.9.14 (phát hành 2026-12-01)
 
 Nguồn: phản hồi sau 0.9.13 (ảnh 111: ô "Tự vẽ một nhãn" của job 8 `test_road_elem`; ảnh 112: bước 3 job 11 3D Cuboid,
 46 track đều ở rổ Nghi rác, chip "không có ảnh camera" dù trang có cam01 / cam03 / cam05).

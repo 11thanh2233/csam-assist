@@ -3,6 +3,24 @@
 Mỗi bản một mục `## <bản>`. App hiện các mục này trong khung "Có gì mới" sau khi cập nhật, và bước build lấy đúng
 mục của bản đang phát hành làm ghi chú trên GitHub Releases.
 
+## 0.9.14 (2026-12-01)
+
+Bản vá sau phản hồi 0.9.13. Chi tiết ở `docs/CHECKLIST_0.9.14.md`.
+
+- **Job 3D, chạy cả job:** track không còn bị đẩy hết vào rổ **Nghi rác**. Camera tên `cam01…cam09` giờ có hướng;
+  vật ngoài tầm mọi camera (hoặc tên camera lạ) không bị coi là rác; phiên cả job tự dò góc lệch camera như gợi ý
+  từng frame. Chip bước 1 hiện camera và góc đã dò.
+- **Ô "Tự vẽ một nhãn"** không còn label tag (tag gắn cả frame, không vẽ hộp).
+- **Tab Cả job** có mục **Tag & thuộc tính** (Rà cả job).
+- **Drivable:** profile tự tạo thiếu cách dựng hình thì đoán theo tên label (drivable → mặt đường, curb → mép); luôn
+  tìm thêm "road".
+- **Tag camera:** task có giá trị `fisheye_*` mà ảnh không có viền tối thì tool không tự ghi `front` nữa, để bạn chọn
+  (hoặc Claude). Bạn sẽ phải chọn tay nhiều hơn ở các task này.
+- Thông báo ghi đúng tên biến môi trường `SAM3_API_KEY`, `SAM3_ENGINE`… (0.9.13 ghi nhầm `model_…`).
+- **Công cụ 3D:** **Alt+M** ẩn / hiện bảng (đổi ở Cài đặt panel); nút × giờ là ẩn.
+- **Chưa kiểm trên máy thật:** bảng hướng `cam01…` (chiều trái / phải), drivable trên job thật, Alt+M trong
+  Tampermonkey.
+
 ## 0.9.13 (2026-11-30)
 
 Tên mới, rà tag / thuộc tính nhãn đã có, thuộc tính lane đo từ ảnh, tự học từ chỉnh tay, công cụ 3D. Chi tiết ở

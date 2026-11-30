@@ -3,6 +3,24 @@
 English version of `docs/CHANGELOG.md`: one `## <version>` section per release, same versions. The app shows these
 sections in the "What's new" box when the interface language is English, and the release notes on GitHub include both.
 
+## 0.9.14 (2026-12-01)
+
+Patch after 0.9.13 feedback. Details in `docs/CHECKLIST_0.9.14.md` (Vietnamese).
+
+- **3D job, whole-job run:** tracks are no longer all moved to **Suspected noise**. Cameras named `cam01…cam09` now
+  have directions; objects outside every camera (or with unknown camera names) are not treated as noise; the whole-job
+  session estimates the camera offset like per-frame suggestions do. The step 1 chip shows the cameras and offset.
+- **"Draw one label yourself"** no longer lists tag labels (tags cover the whole frame, no box to draw).
+- **Whole job tab** has a **Tags & attributes** section (Check whole job).
+- **Drivable:** auto-created profiles without a shape strategy get one from the label name (drivable → road surface,
+  curb → edge); "road" is always searched as well.
+- **Camera tag:** when the task has `fisheye_*` values and the image has no dark border, the tool no longer writes
+  `front`; you pick (or Claude does). Expect more manual picks on these tasks.
+- Messages show the correct environment variable names `SAM3_API_KEY`, `SAM3_ENGINE`… (0.9.13 showed `model_…`).
+- **3D tools:** **Alt+M** shows / hides the panel (change it in panel Settings); the × button now hides it.
+- **Not yet checked on a real machine:** the `cam01…` direction table (left / right), drivable on a real job, Alt+M
+  in Tampermonkey.
+
 ## 0.9.13 (2026-11-30)
 
 New name, review of existing tags / label attributes, lane attributes measured from the image, learning from manual
