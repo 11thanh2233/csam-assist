@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/preview/panel.html"
+        ],
+        "createdAt": "2026-12-01T07:02:39.926Z",
+        "reason": "agent: fixture mimicking the CVAT page around the panel (frame selector input), not Label Assist UI"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "desktop/ui/control.html"
+        ],
+        "createdAt": "2026-12-01T07:07:21.319Z",
+        "reason": "agent: segmented controls (.seg) — segments carry their own padding, the outer border hugging them is the intended segmented-control form (after-control-settings.png)"
+      }
+    ]
+  }
+}

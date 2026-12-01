@@ -21,12 +21,13 @@ Mức: **Cao** = làm chậm mọi frame · **Vừa** = gặp thường xuyên �
 | 9 | Tooltip nút thu gọn ghi `Alt+P`, nhưng `Alt+P` ẩn hẳn panel (không phải thu gọn) | Thấp | `DEFAULT_KEYS.panel` | Tooltip bỏ phím; hướng dẫn ghi rõ hai thao tác |
 | 10 | Bôi đen chữ, thanh cuộn, checkbox / thanh trượt dùng màu mặc định của trình duyệt | Thấp | panel, bảng điều khiển | Theo màu Review Blue của hệ |
 | 11 | Hai bộ icon riêng (panel, bảng điều khiển), trùng tên khác hình (`check`) | Vừa | mã nguồn | Một nguồn `docs/design/icons.json` (64 icon) → `scripts/icons_build.py` ghi vào cả hai; `check` của tab Kiểm tra đổi tên `shieldcheck` |
+| 12 | Duyệt cuối (agent impeccable-finish-reviewer, lượt 1: fix): dải trạng thái rỗng dưới ô trống; icon Hoàn tác dính chữ; số "cần xem" khác đơn vị (đếm cờ vs đếm đề xuất); cột icon cuối dòng lệch; ô thuộc tính vàng + chip "Thuộc tính?" lặp tín hiệu; ô profile cắt giữa chữ; bảng điều khiển chưa được chụp | Vừa | `captures/after-*.png` lượt 1 | Ẩn trạng thái rỗng; nút có icon dùng `inline-flex` + khoảng cách; "Đề xuất có cờ:" đếm đề xuất; giữ chỗ cố định cho nút Issue; bỏ chip "Thuộc tính?" trên dòng có ô thuộc tính (lý do vào tooltip của ô); dấu … cho ô profile; chụp `after-control*.png` |
 
 ## Chưa sửa (đề xuất cho lượt sau)
 
 | Vấn đề | Mức | Lý do để sau |
 |---|---|---|
-| Ô thuộc tính "cần xem" vàng gần hết khi tool chưa đo được nhiều (vàng mất tác dụng báo hiệu) | Vừa | Cần xem trên job thật sau khi phần đo / học 0.9.15 chạy; có thể chỉ tô vàng ô bị đánh dấu cần xem, không tô ô tool chưa điền |
+| Ô thuộc tính "cần xem" vẫn vàng nhiều khi tool chưa đo được (đã bỏ chip lặp, còn ô vàng) | Vừa | Cần xem trên job thật sau khi phần đo / học 0.9.15 chạy; có thể chỉ tô vàng ô bị đánh dấu cần xem, không tô ô tool chưa điền |
 | Tab "Guideline", "Label" trộn tiếng Anh trong bản tiếng Việt | Thấp | Là thuật ngữ người dùng đã quen trên CVAT; đổi cần hỏi người dùng |
 | Bảng Công cụ 3D (`userscript/tools-3d.user.js`) vẫn dùng ký tự (↻, –, ×) và kiểu riêng | Vừa | Ngoài phạm vi lượt này (panel + bảng điều khiển) |
 | Bộ lọc Ngưỡng + chip label luôn mở phía trên danh sách | Thấp | Hay dùng khi nhiều đề xuất; có thể gập khi ít hơn 6 đề xuất |

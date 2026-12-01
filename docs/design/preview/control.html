@@ -23,6 +23,15 @@ frame.addEventListener('load', () => {
   const theme = new URLSearchParams(location.search).get('theme');
   if (theme) w.document.documentElement.dataset.theme = theme;
   w.dispatchEvent(new w.Event('pywebviewready'));
+  // ?page=home|sites|comps|team|support|settings: mở trang đó; khung "Có gì mới" đóng sẵn để chụp ảnh
+  const page = new URLSearchParams(location.search).get('page');
+  let n = 0;
+  const t = setInterval(() => {          // app tự áp giao diện / trang sau khi đọc cài đặt: áp lại vài lần
+    if (w.closeNews) w.closeNews();
+    if (page && w.goPage && n === 3) w.goPage(page);
+    if (theme && w.applyTheme) w.applyTheme(theme);
+    if (++n > 8) clearInterval(t);
+  }, 150);
 });
 </script>
 </body>

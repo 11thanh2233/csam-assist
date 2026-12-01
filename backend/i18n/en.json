@@ -3048,6 +3048,7 @@
 "Đặt cuboid xuống mặt đất": "Put cuboid on the ground",
 "Đặt hướng đầu xe = hướng đang nhìn": "Set vehicle front = current view direction",
 "Đặt occluded=true vì bị '{0}' che. Cần kiểm tra lại.": "Set occluded=true because occluded by '{0}'. Needs checking.",
+"Đề xuất có cờ:": "Flagged suggestions:",
 "Đề xuất này lấy từ lượt gợi ý cho cả job (tab Cả job).": "This suggestion comes from the whole-job run (Whole job tab).",
 "Đề xuất thuộc frame khác. Hãy chạy lại gợi ý cho frame này.": "These suggestions belong to another frame. Run suggestions again for this frame.",
 "Để sau: tool tạm dùng lựa chọn đề xuất": "Later: the tool uses the suggested choice for now",
