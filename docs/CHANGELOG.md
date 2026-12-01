@@ -3,6 +3,24 @@
 Mỗi bản một mục `## <bản>`. App hiện các mục này trong khung "Có gì mới" sau khi cập nhật, và bước build lấy đúng
 mục của bản đang phát hành làm ghi chú trên GitHub Releases.
 
+## 0.9.15 (2026-12-01)
+
+Thuộc tính đo từ ảnh khi không bật Claude, tool học theo nhãn bạn chốt, OCR biển báo, giao diện panel mới. Chi tiết ở
+`docs/CHECKLIST_0.9.15.md`, thiết kế ở `docs/design/`.
+
+- **Thuộc tính không cần Claude:** đèn (front + màu / off khi thấy ô đèn tắt / side + unknown khi nhìn nghiêng; bóng đỏ
+  ra cam vẫn là red), biển báo (nhóm theo màu, hình và **chữ đọc được** — STOP, ONE WAY, SCHOOL…), trong xe (ghế theo
+  phía vô lăng, ghế trẻ em không bao giờ là driver; tay của ai; hướng nhìn theo góc đầu; dây an toàn; occupied; mắt;
+  kính). Tag camera đọc mã FV / RV / MVL / MVR trong tên file.
+- **Tool học theo bạn:** giá trị bạn chốt kèm đặc trưng của vật, tách theo project và camera; đủ 3 ví dụ giống nhau mới
+  tự điền. Thuộc tính ít đổi được **chép từ frame trước** (Gợi ý và Rà). Giá trị bạn chưa xem không được chép, không được
+  học. Tab Tự học có nút xoá ví dụ đã học.
+- **Panel mới:** có đề xuất thì danh sách lên đầu; dòng đề xuất gọn (nút mắt visible / occluded, Issue là icon); bấm thu
+  gọn còn thanh Ghi (đề xuất vẫn trên ảnh); icon cạnh thuộc tính cho biết giá trị từ đâu; bộ icon chung 64 icon.
+- Sửa: tooltip nút thu gọn ghi nhầm `Alt+P` (Alt+P ẩn hẳn panel); bản tối của app: chữ trên nút chính đủ tương phản.
+- Bộ cài thêm thư viện OCR `rapidocr` (Apache-2.0, ~35 MB).
+- **Chưa kiểm trên máy thật:** đo trong xe với SAM3 / MediaPipe thật, OCR trên ảnh gốc, giao diện mới trên CVAT thật.
+
 ## 0.9.14 (2026-12-01)
 
 Bản vá sau phản hồi 0.9.13. Chi tiết ở `docs/CHECKLIST_0.9.14.md`.

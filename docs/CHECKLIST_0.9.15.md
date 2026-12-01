@@ -1,4 +1,4 @@
-# Checklist 0.9.15 (đang làm, chưa phát hành)
+# Checklist 0.9.15 (phát hành 2026-12-01)
 
 Nguồn: phản hồi sau 0.9.14 (ảnh 113–123: thuộc tính traffic sign / traffic light, tag camera fisheye, người trong xe; kiểm tra
 không bật Claude).

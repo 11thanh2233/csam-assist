@@ -3,6 +3,27 @@
 English version of `docs/CHANGELOG.md`: one `## <version>` section per release, same versions. The app shows these
 sections in the "What's new" box when the interface language is English, and the release notes on GitHub include both.
 
+## 0.9.15 (2026-12-01)
+
+Attributes measured from the image without Claude, the tool learns from labels you confirm, sign OCR, new panel layout.
+Details in `docs/CHECKLIST_0.9.15.md` (Vietnamese), design in `docs/design/`.
+
+- **Attributes without Claude:** traffic lights (front + colour / off when unlit lamps are visible / side + unknown seen
+  from the side; a red lamp that looks orange stays red), signs (group from colour, shape and **text read on the sign**
+  — STOP, ONE WAY, SCHOOL…), in-cabin (seat from the steering-wheel side, a child seat is never the driver; whose hand;
+  gaze from head pose; seat belt; occupied; eyes; glasses). The camera tag reads FV / RV / MVL / MVR codes in file names.
+- **The tool learns from you:** confirmed values plus object features, per project and camera; it fills a value itself
+  only with 3 matching examples. Slow-changing attributes are **copied from the previous frame** (Suggest and Review).
+  Values you have not looked at are never copied or learned. The Learning tab can delete learned examples.
+- **New panel:** with suggestions the list comes first; compact rows (eye button for visible / occluded, Issue as an
+  icon); collapsing keeps the save bar (suggestions stay on the image); an icon next to each attribute shows where the
+  value came from; one shared set of 64 icons.
+- Fixed: the collapse button tooltip wrongly said `Alt+P` (Alt+P hides the panel); app dark theme: enough contrast on
+  the main button.
+- The installer adds the OCR library `rapidocr` (Apache-2.0, ~35 MB).
+- **Not yet checked on a real machine:** in-cabin measuring with real SAM3 / MediaPipe, OCR on original images, the new
+  layout on a real CVAT.
+
 ## 0.9.14 (2026-12-01)
 
 Patch after 0.9.13 feedback. Details in `docs/CHECKLIST_0.9.14.md` (Vietnamese).
