@@ -5,8 +5,6 @@ build/
 dist/
 models/
 third_party/
-# extension 3D cũ đã gộp vào userscript/tools-3d.user.js, chỉ còn bản chưa commit trên máy
-cvat3d-helpers-extension/
 *.zip
 # dữ liệu của người dùng / do tool sinh ra
 guideline_library/runs/
