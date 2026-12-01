@@ -32,6 +32,18 @@ frame.addEventListener('load', () => {
     if (theme && w.applyTheme) w.applyTheme(theme);
     if (++n > 8) clearInterval(t);
   }, 150);
+  // ?toast=ok|bad|info&banner=1: giữ toast và banner "cần cập nhật" hiện để xem kiểu (app tự tắt / ẩn lại chúng)
+  const q = new URLSearchParams(location.search);
+  if (q.get('toast') || q.get('banner')) setInterval(() => {
+    const d = w.document;
+    if (q.get('toast') && w.toast && !d.querySelector('#toasts .toast')) w.toast('Đã lưu cài đặt.', ['ok', 'bad'].includes(q.get('toast')) ? q.get('toast') : undefined);
+    d.querySelectorAll('#toasts .toast').forEach((el) => { el.style.animation = 'none'; el.style.opacity = '1'; });
+    const b = d.getElementById('todoBanner');
+    if (q.get('banner') && b && b.classList.contains('hidden')) {
+      b.innerHTML = '<b>Bản app này cần cập nhật: PyTorch.</b> Mở trang Thành phần để cập nhật.';
+      b.classList.remove('hidden');
+    }
+  }, 100);
 });
 </script>
 </body>
