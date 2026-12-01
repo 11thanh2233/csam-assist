@@ -1,0 +1,585 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T06:02:03+00:00",
+  "title": "Design System: Label Assist",
+  "extensions": {
+    "colorMeta": {
+      "review-blue": {
+        "role": "primary",
+        "displayName": "Review Blue",
+        "canonical": "#2456d6",
+        "tonalRamp": [
+          "#161f36",
+          "#203260",
+          "#254492",
+          "#2555cf",
+          "#597dd9",
+          "#92a7dd",
+          "#c5cfe7",
+          "#eef0f6"
+        ]
+      },
+      "review-blue-night": {
+        "role": "primary",
+        "displayName": "Review Blue Night",
+        "canonical": "#2f6bff",
+        "tonalRamp": [
+          "#101d3c",
+          "#132d6c",
+          "#0f3ba8",
+          "#0348f2",
+          "#3f73f3",
+          "#83a1ec",
+          "#beccee",
+          "#ecf0f8"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1d2433",
+        "tonalRamp": [
+          "#20242c",
+          "#333b4c",
+          "#475471",
+          "#5a6e9b",
+          "#8090b2",
+          "#a9b2c6",
+          "#d0d4dd",
+          "#f1f2f4"
+        ]
+      },
+      "ink-deep": {
+        "role": "neutral",
+        "displayName": "Ink Deep",
+        "canonical": "#17213a",
+        "tonalRamp": [
+          "#1d2230",
+          "#2c3753",
+          "#3b4e7d",
+          "#4764ae",
+          "#7288c0",
+          "#a1aece",
+          "#ccd2e1",
+          "#f0f1f5"
+        ]
+      },
+      "slate-muted": {
+        "role": "neutral",
+        "displayName": "Slate Muted",
+        "canonical": "#5b6475",
+        "tonalRamp": [
+          "#232529",
+          "#3a3e45",
+          "#525965",
+          "#6b7689",
+          "#8e96a4",
+          "#b1b6be",
+          "#d3d5d9",
+          "#f2f2f3"
+        ]
+      },
+      "slate-muted-desktop": {
+        "role": "neutral",
+        "displayName": "Slate Muted Desktop",
+        "canonical": "#4a5672",
+        "tonalRamp": [
+          "#22242b",
+          "#363c49",
+          "#4c556c",
+          "#617094",
+          "#8691ac",
+          "#acb3c3",
+          "#d1d4db",
+          "#f1f2f3"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#5c5c5c",
+          "#7a7a7a",
+          "#999999",
+          "#b8b8b8",
+          "#d6d6d6",
+          "#f2f2f2"
+        ]
+      },
+      "paper-soft": {
+        "role": "neutral",
+        "displayName": "Paper Soft",
+        "canonical": "#f4f5f7",
+        "tonalRamp": [
+          "#23252a",
+          "#393d47",
+          "#505868",
+          "#68748d",
+          "#8b94a7",
+          "#afb5c0",
+          "#d2d5da",
+          "#f1f2f3"
+        ]
+      },
+      "desk-canvas": {
+        "role": "neutral",
+        "displayName": "Desk Canvas",
+        "canonical": "#f4f6fa",
+        "tonalRamp": [
+          "#1e232f",
+          "#2f3a50",
+          "#3f5278",
+          "#4e6ba7",
+          "#778ebb",
+          "#a4b1cb",
+          "#cdd3df",
+          "#f0f2f4"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#d9dce1",
+        "tonalRamp": [
+          "#242629",
+          "#3b3e45",
+          "#535a65",
+          "#6c7788",
+          "#8e96a4",
+          "#b1b6be",
+          "#d3d5d9",
+          "#f2f2f3"
+        ]
+      },
+      "hairline-desktop": {
+        "role": "neutral",
+        "displayName": "Hairline Desktop",
+        "canonical": "#e1e5ee",
+        "tonalRamp": [
+          "#20242c",
+          "#333b4c",
+          "#475471",
+          "#596e9b",
+          "#808fb2",
+          "#a9b2c6",
+          "#d0d4dd",
+          "#f1f2f4"
+        ]
+      },
+      "pass-green": {
+        "role": "status",
+        "displayName": "Pass Green",
+        "canonical": "#0f7b3f",
+        "tonalRamp": [
+          "#153824",
+          "#1d633c",
+          "#209855",
+          "#1dd870",
+          "#53df91",
+          "#8ee1b3",
+          "#c3e9d4",
+          "#eef7f2"
+        ]
+      },
+      "pass-green-desktop": {
+        "role": "status",
+        "displayName": "Pass Green Desktop",
+        "canonical": "#1c7c46",
+        "tonalRamp": [
+          "#183424",
+          "#245c3c",
+          "#2c8c56",
+          "#2fc671",
+          "#60d292",
+          "#96d9b3",
+          "#c7e5d4",
+          "#eff6f2"
+        ]
+      },
+      "pass-green-wash": {
+        "role": "status",
+        "displayName": "Pass Green Wash",
+        "canonical": "#e3f4ea",
+        "tonalRamp": [
+          "#1d3025",
+          "#2c533c",
+          "#3b7d56",
+          "#46ae71",
+          "#72c092",
+          "#a1cfb4",
+          "#cce1d4",
+          "#f0f5f2"
+        ]
+      },
+      "caution-amber": {
+        "role": "status",
+        "displayName": "Caution Amber",
+        "canonical": "#a15c00",
+        "tonalRamp": [
+          "#3c2910",
+          "#6c4613",
+          "#a8670f",
+          "#f28b03",
+          "#f3a63f",
+          "#ecbf83",
+          "#eedabe",
+          "#f8f3ec"
+        ]
+      },
+      "caution-amber-wash": {
+        "role": "status",
+        "displayName": "Caution Amber Wash",
+        "canonical": "#fdf1de",
+        "tonalRamp": [
+          "#3a2b13",
+          "#674918",
+          "#9f6b18",
+          "#e49211",
+          "#e9ab49",
+          "#e6c289",
+          "#ecdbc1",
+          "#f7f3ed"
+        ]
+      },
+      "fault-red": {
+        "role": "status",
+        "displayName": "Fault Red",
+        "canonical": "#b42318",
+        "tonalRamp": [
+          "#371815",
+          "#62221e",
+          "#962a21",
+          "#d62c1f",
+          "#de5e54",
+          "#e0958f",
+          "#e9c6c4",
+          "#f7eeee"
+        ]
+      },
+      "fault-red-wash": {
+        "role": "status",
+        "displayName": "Fault Red Wash",
+        "canonical": "#fde1dd",
+        "tonalRamp": [
+          "#3a1713",
+          "#672218",
+          "#a02918",
+          "#e52b10",
+          "#e95d49",
+          "#e69589",
+          "#ecc6c1",
+          "#f7eeed"
+        ]
+      },
+      "needs-gold": {
+        "role": "status",
+        "displayName": "Needs Gold",
+        "canonical": "#d9a400",
+        "tonalRamp": [
+          "#3c3210",
+          "#6c5713",
+          "#a8830f",
+          "#f2b803",
+          "#f3c73f",
+          "#ecd283",
+          "#eee3be",
+          "#f8f5ec"
+        ]
+      },
+      "needs-gold-wash": {
+        "role": "status",
+        "displayName": "Needs Gold Wash",
+        "canonical": "#fff6dc",
+        "tonalRamp": [
+          "#3c3110",
+          "#6c5513",
+          "#a8810f",
+          "#f2b403",
+          "#f3c53f",
+          "#ecd183",
+          "#eee2be",
+          "#f8f5ec"
+        ]
+      },
+      "flag-gold-line": {
+        "role": "status",
+        "displayName": "Flag Gold Line",
+        "canonical": "#e3b341",
+        "tonalRamp": [
+          "#372d16",
+          "#614d1f",
+          "#957323",
+          "#d39f22",
+          "#dcb456",
+          "#dfc891",
+          "#e8dec4",
+          "#f7f4ee"
+        ]
+      },
+      "flag-gold-ink": {
+        "role": "status",
+        "displayName": "Flag Gold Ink",
+        "canonical": "#6b4b00",
+        "tonalRamp": [
+          "#3c2f10",
+          "#6c5213",
+          "#a87a0f",
+          "#f2aa03",
+          "#f3bd3f",
+          "#eccd83",
+          "#eee0be",
+          "#f8f5ec"
+        ]
+      },
+      "night-navy": {
+        "role": "neutral",
+        "displayName": "Night Navy",
+        "canonical": "#0e1a36",
+        "tonalRamp": [
+          "#192133",
+          "#26355a",
+          "#2f4a89",
+          "#345ec1",
+          "#6484ce",
+          "#99abd7",
+          "#c8d1e4",
+          "#eff1f6"
+        ]
+      },
+      "night-navy-raised": {
+        "role": "neutral",
+        "displayName": "Night Navy Raised",
+        "canonical": "#1d2d55",
+        "tonalRamp": [
+          "#1b2231",
+          "#2a3656",
+          "#364c81",
+          "#4061b5",
+          "#6d86c5",
+          "#9eadd1",
+          "#cad1e2",
+          "#eff1f5"
+        ]
+      },
+      "night-navy-muted": {
+        "role": "neutral",
+        "displayName": "Night Navy Muted",
+        "canonical": "#a9b5cf",
+        "tonalRamp": [
+          "#20242d",
+          "#333b4c",
+          "#465471",
+          "#596e9c",
+          "#8090b2",
+          "#a9b2c7",
+          "#cfd4dd",
+          "#f1f2f4"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "body": {
+        "displayName": "Body",
+        "purpose": "Mọi nội dung panel."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Tên panel, chữ nút lớn."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Nhãn nhóm viết hoa, màu Slate Muted."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Chú thích, tab, nút nhỏ."
+      },
+      "key": {
+        "displayName": "Key",
+        "purpose": "Phím tắt trong kbd."
+      },
+      "desktop-body": {
+        "displayName": "Desktop Body",
+        "purpose": "Bảng điều khiển desktop."
+      },
+      "desktop-headline": {
+        "displayName": "Desktop Headline",
+        "purpose": "Tiêu đề trang desktop."
+      },
+      "desktop-title": {
+        "displayName": "Desktop Title",
+        "purpose": "Tiêu đề thẻ desktop."
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel-float",
+        "value": "0 6px 24px rgba(0,0,0,.18)",
+        "purpose": "Panel nằm trên trang gán nhãn."
+      },
+      {
+        "name": "dialog",
+        "value": "0 12px 40px rgba(0,0,0,.3)",
+        "purpose": "Hộp thoại của panel, trên nền phủ rgba(9,14,28,.45)."
+      },
+      {
+        "name": "selected-inset",
+        "value": "inset 3px 0 0 #2456d6",
+        "purpose": "Vạch trái của đề xuất đang chọn."
+      }
+    ],
+    "motion": [
+      {
+        "name": "chevron",
+        "value": "transform .15s",
+        "purpose": "Mũi tên khối thu gọn xoay khi mở."
+      }
+    ],
+    "breakpoints": [],
+    "themes": {
+      "desktop-dark": {
+        "bg": "#11161f",
+        "card": "#1c2336",
+        "ink": "#e8ecf5",
+        "muted": "#a7b1c6",
+        "line": "#2c3550",
+        "accent": "#2f6bff",
+        "link": "#8fb0ff",
+        "ok": "#5fd08e",
+        "warn": "#f3b55c",
+        "bad": "#ff8a80",
+        "note": "Bảng điều khiển desktop theo chế độ tối của Windows (prefers-color-scheme) hoặc data-theme=dark. Panel trong trang chỉ có bản sáng."
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Nút thường: trắng, viền mảnh, hover viền xanh.",
+      "html": "<button class=\"ds-btn\">Tải lại</button>",
+      "css": ".ds-btn{font:13px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1d2433;background:#fff;border:1px solid #d9dce1;border-radius:8px;padding:6px 10px;cursor:pointer}.ds-btn:hover{border-color:#2456d6}.ds-btn:focus-visible{outline:2px solid #2456d6;outline-offset:1px}.ds-btn:disabled{opacity:.5;cursor:not-allowed}"
+    },
+    {
+      "name": "Primary Big Button",
+      "kind": "button",
+      "refersTo": "button-big",
+      "description": "Hành động chính của tab, rộng hết panel, kèm phím tắt.",
+      "html": "<button class=\"ds-btn-big\">Gợi ý nhãn cho frame này <kbd class=\"ds-kbd\">Alt+G</kbd></button>",
+      "css": ".ds-btn-big{font:600 14px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;width:100%;height:42px;display:flex;align-items:center;justify-content:center;gap:8px;background:#2456d6;color:#fff;border:1px solid #2456d6;border-radius:8px;cursor:pointer}.ds-btn-big:hover{filter:brightness(1.06)}.ds-btn-big:focus-visible{outline:2px solid #2456d6;outline-offset:2px}.ds-kbd{font:11px Consolas,monospace;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.22)}"
+    },
+    {
+      "name": "Small Button",
+      "kind": "button",
+      "refersTo": "button-small",
+      "description": "Nút phụ trong dòng danh sách.",
+      "html": "<button class=\"ds-btn-sm\">Xoá</button>",
+      "css": ".ds-btn-sm{font:12px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1d2433;background:#fff;border:1px solid #d9dce1;border-radius:8px;padding:2px 6px;cursor:pointer}.ds-btn-sm:hover{border-color:#2456d6}.ds-btn-sm:focus-visible{outline:2px solid #2456d6;outline-offset:1px}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Ô nhập / chọn của panel.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Địa chỉ backend\">",
+      "css": ".ds-input{font:13px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1d2433;background:#fff;border:1px solid #d9dce1;border-radius:8px;padding:4px 6px}.ds-input:focus-visible{outline:2px solid #2456d6;outline-offset:1px}"
+    },
+    {
+      "name": "Needs-review Attribute Select",
+      "kind": "input",
+      "refersTo": "attr-select-needs",
+      "description": "Ô thuộc tính tool chưa chắc: vàng 'cần xem', nhãn có dấu nguồn (↻ chép, ≈ học, ✦ Claude).",
+      "html": "<label class=\"ds-attr\"><span>seat ≈</span><select class=\"ds-attr-needs\"><option>rear_right</option><option>driver</option></select></label>",
+      "css": ".ds-attr{display:flex;flex-direction:column;gap:1px;font:12px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#5b6475}.ds-attr-needs{font:12px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1d2433;padding:2px 4px;border-radius:8px;border:1px solid #d9a400;background:rgba(217,164,0,.12)}.ds-attr-needs:focus-visible{outline:2px solid #2456d6;outline-offset:1px}"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "status-chip-ok",
+      "description": "Trạng thái backend ở header (ok / giả lập / lỗi).",
+      "html": "<span class=\"ds-hchip ds-ok\">Sẵn sàng</span> <span class=\"ds-hchip ds-mock\">Giả lập</span> <span class=\"ds-hchip ds-bad\">Mất kết nối</span>",
+      "css": ".ds-hchip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:11px;font:600 11.5px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;white-space:nowrap}.ds-hchip::before{content:'';width:7px;height:7px;border-radius:4px;background:currentColor}.ds-ok{background:#e3f4ea;color:#0f7b3f}.ds-mock{background:#fdf1de;color:#a15c00}.ds-bad{background:#fde1dd;color:#b42318}"
+    },
+    {
+      "name": "Flag Chip",
+      "kind": "chip",
+      "refersTo": "flag-chip",
+      "description": "Cờ của đề xuất (cần xem kỹ).",
+      "html": "<span class=\"ds-fchip\"><i class=\"ds-fi\">!</i>Thuộc tính cần xem</span>",
+      "css": ".ds-fchip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px 1px 3px;border-radius:10px;font:11.5px/18px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;border:1px solid #e3b341;background:#fff6dc;color:#6b4b00}.ds-fi{width:14px;height:14px;border-radius:7px;background:#d9a400;color:#fff;font:700 10px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-style:normal;display:inline-flex;align-items:center;justify-content:center}"
+    },
+    {
+      "name": "Proposal Item",
+      "kind": "custom",
+      "refersTo": "button",
+      "description": "Dòng đề xuất trong danh sách duyệt; đang chọn có vạch trái xanh.",
+      "html": "<ul class=\"ds-list\"><li class=\"ds-item\"><span class=\"ds-sw\" style=\"background:#e5484d\"></span><b>traffic_light</b> 0.82</li><li class=\"ds-item ds-sel\"><span class=\"ds-sw\" style=\"background:#3e63dd\"></span><b>traffic_sign</b> 0.74</li></ul>",
+      "css": ".ds-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font:13px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1d2433}.ds-item{display:flex;align-items:center;gap:6px;border:1px solid #d9dce1;border-radius:8px;padding:5px 6px;cursor:pointer}.ds-item:hover{border-color:#2456d6;background:#f4f5f7}.ds-sel{border-color:#2456d6;box-shadow:inset 3px 0 0 #2456d6}.ds-sw{width:10px;height:10px;border-radius:2px;flex:none}"
+    },
+    {
+      "name": "Panel Tabs",
+      "kind": "nav",
+      "refersTo": "button",
+      "description": "Thanh tab của panel.",
+      "html": "<nav class=\"ds-nav\"><button class=\"ds-tab\" aria-selected=\"true\">Gợi ý</button><button class=\"ds-tab\">Cả job</button><button class=\"ds-tab\">Tự học</button></nav>",
+      "css": ".ds-nav{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #d9dce1}.ds-tab{font:11px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#5b6475;background:#fff;border:0;border-bottom:2px solid transparent;padding:7px 0 6px;cursor:pointer}.ds-tab[aria-selected=true]{color:#2456d6;border-bottom-color:#2456d6;font-weight:600}.ds-tab:focus-visible{outline:2px solid #2456d6;outline-offset:-2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Reviewer's Desk (Bàn duyệt của người kiểm)",
+    "overview": "Label Assist là chiếc bàn nhỏ đặt cạnh tờ giấy đang chấm: người dùng nhìn canvas gán nhãn, panel chỉ đưa ra đề xuất, bằng chứng và một nút để chốt. Mọi thứ trên panel phục vụ một vòng lặp lặp lại hàng trăm lần mỗi job: Gợi ý → duyệt → Ghi → sang frame. Bề mặt trắng, chữ xanh than, viền mảnh; màu chỉ xuất hiện khi nó mang nghĩa: một màu xanh cho hành động chính và lựa chọn đang chọn, xanh lá / cam / đỏ cho trạng thái, vàng cho mục \"cần xem\".\n\nMật độ cao nhưng không chật: chữ 13 px, khoảng cách 8–12 px, panel rộng 380 px, kéo / đổi cỡ được. Bảng điều khiển của app desktop dùng cùng màu nhấn và cùng cách vẽ nút / ô nhập, nhưng thoáng hơn (chữ 14 px, thẻ bo 12 px) với một cột trái xanh đêm chứa logo và điều hướng, và theo chế độ sáng / tối của Windows.",
+    "keyCharacteristics": [
+      "Một màu nhấn xanh duy nhất (#2456d6) cho hành động chính, tab đang chọn, viền hover và vòng focus.",
+      "Màu trạng thái luôn đi cặp chữ đậm + nền nhạt cùng tông (chip trạng thái, ghi chú).",
+      "Vàng \"cần xem\" là tín hiệu riêng, không dùng cho trang trí.",
+      "Phím tắt hiện ngay trên nút (`kbd`), không giấu trong menu.",
+      "Phẳng, viền 1 px; chỉ lớp nổi trên trang khác (panel, hộp thoại) mới có bóng."
+    ],
+    "rules": [
+      {
+        "name": "The One Pen Rule",
+        "body": "Chỉ Review Blue được dùng làm màu hành động. Mỗi vùng có nhiều nhất một nút đặc màu xanh; các nút còn lại là nút trắng viền mảnh.",
+        "section": "colors"
+      },
+      {
+        "name": "The Gold Means Look Rule",
+        "body": "Vàng chỉ có một nghĩa: \"bạn cần xem chỗ này\". Không dùng vàng để trang trí hay làm điểm nhấn thương hiệu.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paired Status Rule",
+        "body": "Màu trạng thái luôn là chữ đậm trên nền nhạt cùng tông, kèm chữ hoặc icon; không bao giờ chỉ dựa vào màu.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Weights Rule",
+        "body": "Chỉ dùng 400 và 600 (700 riêng cho số trong chấm tròn nhỏ). Phân cấp bằng đậm / nhạt và màu chữ, không bằng nhiều cỡ chữ.",
+        "section": "typography"
+      },
+      {
+        "name": "The Float Only Rule",
+        "body": "Chỉ thứ nằm đè lên trang của người khác (panel, hộp thoại) mới có bóng. Mọi thứ bên trong panel phẳng.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** dùng Review Blue (#2456d6) cho đúng một hành động chính mỗi vùng; nút còn lại là nút trắng viền Hairline.",
+      "**Do** ghép màu trạng thái thành cặp chữ đậm + nền nhạt, luôn kèm chữ hoặc icon.",
+      "**Do** đánh dấu mọi giá trị chưa chắc bằng vàng \"cần xem\" (#d9a400 / #fff6dc) và hiện nguồn của giá trị.",
+      "**Do** hiện phím tắt trên nút bằng `kbd` (Consolas 11px).",
+      "**Do** giữ panel phẳng bên trong; chỉ khung panel và hộp thoại có bóng.",
+      "**Do** để mọi chữ mới đi qua luồng dịch (tiếng Việt chính, tiếng Anh)."
+    ],
+    "donts": [
+      "**Don't** thêm màu nhấn thứ hai hay gradient; panel nằm cạnh canvas đầy màu nhãn, càng ít màu càng dễ duyệt.",
+      "**Don't** dùng vàng để trang trí: vàng nghĩa là \"cần xem\".",
+      "**Don't** thêm bóng cho thẻ, mục danh sách hay nút bên trong panel.",
+      "**Don't** dùng hơn hai độ đậm chữ (400, 600) hay cỡ chữ ngoài thang 11–14 px trong panel.",
+      "**Don't** dùng hộp thoại của trình duyệt (confirm / prompt); dùng hộp thoại của panel."
+    ]
+  }
+}
