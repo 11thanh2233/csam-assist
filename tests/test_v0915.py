@@ -108,7 +108,7 @@ class FakeFace:
 
     def detect(self, img):
         lm = np.zeros((478, 2))
-        for a, b, top, bot in M.EYES.values():
+        for a, b, top, bot, _iris in M.EYES.values():
             lm[a], lm[b] = (10, 30), (30, 30)
             lm[top], lm[bot] = (20, 30 - self.gap / 2), (20, 30 + self.gap / 2)
         return [lm]
@@ -132,3 +132,117 @@ def test_kind_by_name_works_for_any_job():
     assert M.kind_of("traffic_sign", "facing", ["front", "back"]) == "sign_facing"
     assert M.kind_of("driver", "seat_belt", ["yes", "no"]) == "seatbelt"
     assert M.kind_of("person", "weather", ["sunny"]) is None
+
+
+# ------------------------------------- 0.9.15 (2): ghế, tay của ai, hướng nhìn, dây an toàn, học theo ngữ cảnh ---
+SEAT_VALUES = ["driver", "passenger", "rear_left", "rear_right"]
+PERSON_SEAT = {"label_id": 8, "name": "person", "label_attributes": [{"name": "seat", "values": SEAT_VALUES}]}
+CHILD = {"label_id": 9, "name": "child_seat", "label_attributes": [{"name": "seat", "values": SEAT_VALUES}]}
+HAND_WHOSE = {"label_id": 10, "name": "hand", "label_attributes": [{"name": "whose", "values": ["driver", "passenger"]}]}
+GAZE = {"label_id": 11, "name": "face", "label_attributes": [{"name": "gaze_zone", "values": [
+    "road", "left_mirror", "right_mirror", "rearview_mirror", "instrument_cluster", "center_console", "phone", "other"]}]}
+
+
+class NoWheel(CabinEngine):
+    """Camera nhìn ra hàng ghế sau: không thấy vô lăng, không thấy dây an toàn."""
+
+    def segment_text(self, state, prompt, thr):
+        return [] if ("wheel" in prompt or "belt" in prompt) else super().segment_text(state, prompt, thr)
+
+
+def test_seat_from_steering_wheel_side():
+    img = np.full((200, 300, 3), 60, np.uint8)
+    eng = CabinEngine()                                    # vô lăng ở nửa trái ảnh
+    assert _run(img, PERSON_SEAT, [10, 20, 140, 195], engine=eng, state=1)["attributes"]["seat"] == "driver"
+    assert _run(img, PERSON_SEAT, [160, 20, 290, 195], engine=eng, state=1)["attributes"]["seat"] == "passenger"
+    got = _run(img, CHILD, [10, 20, 140, 195], engine=eng, state=1)
+    assert got["attributes"]["seat"] != "driver", "ghế trẻ em không bao giờ là ghế lái (ảnh 123)"
+
+
+def test_seat_rear_camera_without_wheel():
+    img = np.full((200, 300, 3), 60, np.uint8)
+    got = _run(img, CHILD, [200, 40, 290, 190], engine=NoWheel(), state=1)
+    assert got["attributes"]["seat"] == "rear_left" and "seat" in got["review_attributes"], "trái ảnh = phải xe, luôn cần xem"
+
+
+def test_whose_hand_follows_the_person_holding_it():
+    img = np.full((200, 300, 3), 60, np.uint8)
+    person = {"label_id": 8, "label_name": "person", "bbox": [10, 20, 140, 195], "attributes": {}}
+    hand = {"label_id": 10, "label_name": "hand", "bbox": [60, 100, 90, 130], "attributes": {}}
+    M.measure([person, hand], img, [PERSON_SEAT, HAND_WHOSE], engine=CabinEngine(), state=1)
+    assert person["attributes"]["seat"] == "driver" and hand["attributes"]["whose"] == "driver"
+
+
+def _face_lm(nose=(50, 60)):
+    lm = np.zeros((478, 2))
+    lm[234], lm[454], lm[10], lm[152], lm[1] = (0, 50), (100, 50), (50, 0), (50, 100), nose
+    for (a, b, top, bot, iris), x in zip(M.EYES.values(), (20, 60)):
+        lm[a], lm[b], lm[top], lm[bot], lm[iris] = (x, 40), (x + 20, 40), (x + 10, 37), (x + 10, 43), (x + 10, 40)
+    return lm
+
+
+class PoseFace:
+    def __init__(self, nose):
+        self.nose = nose
+
+    def detect(self, img):
+        return [_face_lm(self.nose)]
+
+
+def test_gaze_zone_from_head_pose():
+    img = np.full((200, 200, 3), 100, np.uint8)
+    zone = lambda nose: _run(img, GAZE, [50, 50, 150, 150], face=PoseFace(nose))["attributes"].get("gaze_zone")
+    assert zone((50, 60)) == "road"
+    assert zone((80, 60)) == "left_mirror" and zone((15, 60)) == "right_mirror"
+    assert zone((50, 85)) == "instrument_cluster"
+    assert M.head_pose(_face_lm((80, 60)))[0] > 0.5
+
+
+class Body:
+    def __init__(self, score):
+        self.score = score
+
+    def estimate(self, img, boxes):
+        x1, y1, x2, y2 = boxes[0]
+        pts = np.zeros((17, 2))
+        pts[5], pts[6] = (x1 + 20, y1 + 30), (x2 - 20, y1 + 30)
+        pts[11], pts[12] = (x1 + 30, y2 - 20), (x2 - 30, y2 - 20)
+        return [(pts, np.full(17, self.score))]
+
+
+def test_seatbelt_not_worn_only_when_chest_is_clearly_visible():
+    img = np.full((200, 300, 3), 60, np.uint8)
+    got = _run(img, PERSON, [120, 20, 260, 190], engine=NoWheel(), state=1, body=Body(0.9))
+    assert got["attributes"]["seatbelt"] == "not_worn" and "seatbelt" in got["review_attributes"]
+    got = _run(img, PERSON, [120, 20, 260, 190], engine=NoWheel(), state=1, body=Body(0.1))
+    assert "seatbelt" not in got["attributes"], "pose không thấy rõ ngực: không đoán not_worn"
+
+
+def test_learns_from_confirmed_examples_per_camera(tmp_path):
+    from backend.memory import ProjectMemory
+
+    mem = ProjectMemory(tmp_path)
+    feat = [0.8167, 0.575, 0.3, 0.75]
+    for _ in range(3):
+        mem.record("p", [{"label": "child_seat", "kind": "object", "final": {"seat": "rear_right"}, "feat": {"seat": feat}, "cam": "300x200"}])
+    mem.record("p", [{"label": "child_seat", "kind": "object", "final": {"seat": "passenger"}, "feat": {"seat": feat},
+                      "cam": "300x200", "unsure": ["seat"]}])          # giá trị bạn chưa xem: không học
+    assert mem.neighbors("p", "child_seat", "seat", "300x200", feat) == ("rear_right", 3, 3)
+    assert mem.neighbors("p", "child_seat", "seat", "640x480", feat) is None, "camera khác: không dùng"
+    learned = lambda label, attr, f: mem.neighbors("p", label, attr, "300x200", f)
+    img = np.full((200, 300, 3), 60, np.uint8)
+    got = _run(img, CHILD, [200, 40, 290, 190], engine=NoWheel(), state=1, learned=learned)
+    assert got["attributes"]["seat"] == "rear_right", "đo ảnh ra rear_left, 3 ví dụ bạn chốt nói rear_right"
+    assert "seat" not in got.get("review_attributes", []) and got["attr_source"]["seat"].startswith("học từ 3")
+    assert got["attr_how"]["seat"] == "learned"
+    assert got["attr_feat"]["seat"] == feat
+
+
+def test_few_examples_only_suggest_and_physics_wins():
+    img = np.full((200, 300, 3), 60, np.uint8)
+    one = lambda label, attr, f: ("rear_right", 1, 1)
+    got = _run(img, CHILD, [100, 20, 200, 60], learned=one)         # không model: không đo được
+    assert got["attributes"]["seat"] == "rear_right" and "seat" in got["review_attributes"]
+    assert got["attr_source"]["seat"].startswith("gợi ý từ 1/1")
+    bad = lambda label, attr, f: ("driver", 5, 5)
+    assert "seat" not in _run(img, CHILD, [100, 20, 200, 60], learned=bad)["attributes"], "ghế trẻ em không thể là ghế lái"

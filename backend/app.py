@@ -809,8 +809,10 @@ def propose(req: ProposeReq) -> dict:
             result["custom_labels"] = sorted(custom["names"])
         else:
             result = pipeline.propose(rt.engine, state, image, profile, cfgs, req.existing)
-    # 0.9.15: đo thuộc tính từ ảnh (đèn, biển báo, người trong xe...) cả khi không bật Claude
-    attr_measure.measure(result["proposals"], image, cfgs, rt.engine, state, rt.face)
+    # 0.9.15: đo thuộc tính từ ảnh (đèn, biển báo, người trong xe...) cả khi không bật Claude, và điền theo các ví dụ
+    # bạn đã chốt giống vật này (cùng camera)
+    result["camera_key"] = cam = attr_measure.camera_key(image, req.filename)
+    attr_measure.measure(result["proposals"], image, cfgs, rt.engine, state, rt.face, learned=_learned(profile, cam), body=rt.body)
     if req.quality in REID_QUALITY and profile.get("mode") != "keypoints":
         # 0.9.6: hộp bàn tay có thuộc tính trái / phải: điền theo pose toàn thân (Claude xem sau vẫn sửa được)
         keypoints.hand_sides(rt.engine, state, image, result["proposals"], cfgs, rt.wholebody, result.setdefault("warnings", []))
@@ -824,6 +826,16 @@ def propose(req: ProposeReq) -> dict:
     log.info("propose: profile=%s, %d đề xuất, %.1fs", profile["id"], len(result["proposals"]), result["seconds"])
     rt.res.after_heavy()
     return result
+
+
+def _learned(profile: dict, cam: str):
+    """0.9.15: tra các ví dụ bạn đã chốt (cùng project, cùng camera) giống vật đang xét nhất."""
+    if not rt.memory:
+        return None
+    data = rt.memory.load(profile["id"])
+    if not data.get("examples"):
+        return None
+    return lambda label, attr, feat: rt.memory.neighbors(profile["id"], label, attr, cam, feat, data=data)
 
 
 @app.post("/attributes/review", dependencies=[Depends(require_key)])
@@ -846,7 +858,9 @@ def attributes_review(req: AttrReviewReq) -> dict:
                       "attributes": {norm(k): str(v) for k, v in (s.get("attributes") or {}).items()}})
     old_attrs = [dict(p["attributes"]) for p in props]
     # 0.9.15: đo lại thuộc tính từ ảnh, không cần Claude (model chỉ chạy khi có thuộc tính cần nó)
-    attr_measure.measure(props, image, cfgs, rt.engine, lambda: image_state(req.image_b64)[1], rt.face, overwrite=True)
+    cam = attr_measure.camera_key(image, req.filename)
+    attr_measure.measure(props, image, cfgs, rt.engine, lambda: image_state(req.image_b64)[1], rt.face, overwrite=True,
+                         learned=_learned(profile, cam), body=rt.body)
     tag_cfgs = [c for c in cfgs if c["shape"] == "tag" and c["enabled"] and c["supported"]]
     mem = rt.memory.load(profile["id"]) if rt.memory else None
     guess = (lambda label, attr: rt.memory.token_guess(profile["id"], label, attr, req.filename, mem)) if mem and req.filename else None
@@ -872,10 +886,12 @@ def attributes_review(req: AttrReviewReq) -> dict:
     changes = []
     for p, before in zip(props, old_attrs):
         names = {norm(a["name"]): a["name"] for a in by_id[p["label_id"]].get("label_attributes") or []}
-        diff = [{"name": names.get(k, k), "old": before.get(k), "new": v, "unsure": names.get(k, k) in (p.get("review_attributes") or [])}
+        diff = [{"name": names.get(k, k), "old": before.get(k), "new": v, "unsure": names.get(k, k) in (p.get("review_attributes") or []),
+                 "source": (p.get("llm_attributes") or {}).get(names.get(k, k)) and "Claude" or (p.get("attr_source") or {}).get(k)}
                 for k, v in p["attributes"].items() if before.get(k) != v]
         if diff:
-            changes.append({"id": p["id"], "label_id": p["label_id"], "label_name": p["label_name"], "bbox": p["bbox"], "attrs": diff})
+            changes.append({"id": p["id"], "label_id": p["label_id"], "label_name": p["label_name"], "bbox": p["bbox"], "attrs": diff,
+                            "feat": p.get("attr_feat") or {}})
     have = {t.get("label_id"): t for t in req.tags}
     tag_out = []
     for t in tags:
@@ -886,7 +902,7 @@ def attributes_review(req: AttrReviewReq) -> dict:
         if diff or t["label_id"] not in have:
             tag_out.append({"label_id": t["label_id"], "label_name": t["label_name"], "id": (have.get(t["label_id"]) or {}).get("id"),
                             "attrs": diff, "values": t["attributes"], "review": t.get("review") or [], "notes": t.get("notes") or {}})
-    return {"changes": changes, "tags": tag_out, "checked": len(props), "warnings": warnings, "llm": llm}
+    return {"changes": changes, "tags": tag_out, "checked": len(props), "warnings": warnings, "llm": llm, "camera_key": cam}
 
 
 def propose_mixed(req: ProposeReq, profile: dict, cfgs: list[dict], image: np.ndarray, state: Any) -> dict:

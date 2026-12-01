@@ -19,17 +19,30 @@ Cột: **Làm** = đã code · **Test** = có test tự động · **Lỗi** = l
 | 9 | Trong xe: seatbelt (model tìm "seat belt" trong hộp người), on_wheel (hộp tay chạm vô lăng), occupied (có nhãn người / em bé trong ghế, hoặc model thấy em bé), mắt mở / nhắm (điểm mốc mặt), kính | ✅ | ✅ `test_cabin_attributes_without_claude`, `test_eyes_open_closed_from_landmarks`, `test_no_model_leaves_value_for_review` | — | — |
 | 10 | Khớp giá trị không nhầm phủ định (`not_worn` ≠ `worn`, `no_on_wheel` ≠ `on_wheel`) | ✅ | ✅ `test_value_matching_keeps_negatives_apart` | — | — |
 
+| 11 | `seat`: SAM3 tìm vô lăng; hàng trước cùng phía vô lăng = driver, khác phía = passenger; hàng sau theo trái / phải (giả định xe lái bên trái); không thấy vô lăng = camera nhìn ra hàng ghế sau (trái ảnh = phải xe), luôn cần xem | ✅ | ✅ `test_seat_from_steering_wheel_side`, `test_seat_rear_camera_without_wheel` | Không có model mà vẫn đoán ghế sau | Không có model thì không đoán |
+| 12 | Ghế trẻ em / em bé không bao giờ là `driver` (cả giá trị đo, học hay gợi ý) — ảnh 123 | ✅ | ✅ cùng test trên + `test_few_examples_only_suggest_and_physics_wins` | — | — |
+| 13 | `whose` của tay: hộp người chứa bàn tay (nhỏ nhất nếu chồng nhau) → ghế của người đó | ✅ | ✅ `test_whose_hand_follows_the_person_holding_it` | — | — |
+| 14 | `gaze_zone`: góc đầu (yaw / pitch) + con ngươi từ 478 điểm mốc MediaPipe → road / gương trái / phải / chiếu hậu / bảng đồng hồ / màn hình giữa / điện thoại; luôn cần xem (trừ nhìn thẳng rõ) đến khi học đủ ví dụ | ✅ | ✅ `test_gaze_zone_from_head_pose` | — | — |
+| 15 | `seatbelt` `not_worn` chỉ khi pose thấy rõ hai vai + hông, model dò ở ngưỡng thấp (0.2) vẫn không thấy dây trong vùng ngực, và ngực không bị vật khác che; vẫn đánh dấu cần xem | ✅ | ✅ `test_seatbelt_not_worn_only_when_chest_is_clearly_visible` | — | — |
+| 16 | Học theo ngữ cảnh: khi bạn Ghi, panel gửi đặc trưng của vật (vị trí hộp, màu, góc đầu, màu / hình biển...) + camera; tool lưu theo project + label + thuộc tính + camera (cỡ ảnh + mã FV / RV / MVL / MVR / camNN). Vật mới: ≥ 3 trong 5 ví dụ gần nhất (khoảng cách ≤ 0.3) đồng ý và ≥ 80% → tự điền "học từ N ví dụ"; ít hơn → chỉ gợi ý, cần xem. Áp cho mọi thuộc tính có ≥ 2 giá trị (kể cả loại tool không đo được), trừ truncated / occluded | ✅ | ✅ `test_learns_from_confirmed_examples_per_camera`, `test_few_examples_only_suggest_and_physics_wins` | — | — |
+| 17 | Chép từ frame trước (panel, lúc hiện đề xuất, đọc annotation mới nhất nên cả kết quả chạy sẵn cũng được chép): ghép cùng label, IoU ≥ 0.5, trong 5 frame trước; chỉ chép thuộc tính ít đổi (ghế, tay của ai, nhóm / hướng biển, hướng đèn, occupied, kính, dây an toàn, thuộc tính khác), không chép màu đèn / mắt / hướng nhìn / tay trên vô lăng | ✅ | ✅ `userscript_3d_logic_check.cjs` (8 kiểm tra `copy:`) | — | — |
+| 18 | Chặn chép / học theo lỗi: giá trị bạn chưa xem (mặc định của task; mục "cần xem" bạn để nguyên khi Ghi) được ghi nhớ theo id nhãn và không được chép, không được học. Nhãn bạn tự làm: bỏ giá trị bằng mặc định của task | ✅ | ✅ `copy: mục cần xem...`, `copy: không chép giá trị mặc định...`, `test_learns_from_confirmed_examples_per_camera` | — | — |
+| 19 | Hiện nguồn từng giá trị trên panel: ↻ chép từ frame N, ≈ học từ N ví dụ, ✦ Claude; rê chuột xem chi tiết. Mã nguồn tách khỏi chữ (bản tiếng Anh vẫn hiện đúng dấu) | ✅ | ✅ smoke + kiểm tra `attr_how` | Dấu ↻ / ≈ dựa vào chữ tiếng Việt, mất khi backend dịch sang tiếng Anh | Thêm mã `attr_how` |
+
 ## Giới hạn
 
-- Chưa đo: `gaze_zone`, vị trí ghế (`seat: driver / passenger / rear…`), `whose` của tay. Các thuộc tính này vẫn là giá trị
-  mặc định của task và được đánh dấu cần xem.
-- Biển báo: group là phỏng đoán theo màu / hình, luôn đánh dấu cần xem. Không đọc chữ / ký hiệu trên biển.
-- Không tìm thấy dây an toàn thì tool không tự ghi `not_worn` (model có thể bỏ sót), để bạn chọn.
+- Biển báo: chưa đọc chữ (OCR). Phần học theo màu / hình / tỉ lệ của biển đã có; OCR cần thêm thư viện + model mới
+  (chưa có trong máy và trong dependency), chờ bạn quyết.
+- Hướng nhìn: luật mặc định giả định camera đặt trước mặt tài xế, xe lái bên trái. Xe / camera khác cần vài frame bạn
+  chốt để tool học. Kính phản sáng dưới hồng ngoại có thể làm sai vị trí con ngươi.
+- Ví dụ đã học chưa xoá được trên giao diện; ví dụ mới (400 gần nhất mỗi nhóm) dần thay ví dụ cũ.
+- Chép từ frame trước chạy khi bấm Gợi ý ở panel; "Rà frame / cả job" chỉ dùng đo ảnh + điều đã học.
+- `whose` cần nhãn người có hộp chứa bàn tay; không có thì để bạn chọn.
 - Mục 4–5 (prompt Claude) chỉ có tác dụng khi bật Claude.
-- Đã thử trên ảnh chụp màn hình 113–116 (cắt trong khung): đèn 176 green, 212 red, đèn nhìn nghiêng side + unknown,
-  biển 165 information. Chưa chạy trên ảnh gốc độ phân giải đầy đủ, chưa thử phần trong xe với SAM3 thật.
 
 ## Chưa kiểm chứng (cần máy thật)
 
 - [ ] Gợi ý và Rà frame trên job đường (113–116) và job trong xe (120–123), không bật Claude.
 - [ ] SAM3 thật có tìm được "seat belt", "steering wheel", "baby" trên ảnh hồng ngoại không.
+- [ ] MediaPipe có ra điểm mốc mặt (kèm con ngươi) trên ảnh hồng ngoại trong xe không.
+- [ ] Quy trình: Gợi ý + sửa 3–5 frame đầu → frame sau có ↻ / ≈ và ít ô "cần xem" hơn.

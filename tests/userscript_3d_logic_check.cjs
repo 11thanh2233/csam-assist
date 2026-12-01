@@ -192,6 +192,45 @@ check('shape: ghi cả frame nội suy, đánh occluded', withHidden.shapes.leng
 const dedup = ctx.tracksToShapes(tr, [{ frame: 0, label_id: 1, points: P(10.4) }, { frame: 2, label_id: 9, points: P(12) }], false);
 check('shape: bỏ cuboid trùng (cùng label, < 1 m)', dedup.dup === 1 && dedup.shapes.length === 2 && !dedup.shapes.some((s) => s.frame === 0), dedup);
 
+// --- 0.9.15: chép thuộc tính bạn đã chốt ở frame trước sang cùng vật ---
+{
+  const c2 = { console, cfg: {}, S: { jobId: 7 }, store: {}, normName: (x) => String(x).trim().toLowerCase().replace(/[\s_-]+/g, ' ') };
+  c2.GM_getValue = (k, d) => (k in c2.store ? c2.store[k] : d);
+  c2.GM_setValue = (k, v) => { c2.store[k] = v; };
+  const LABELS = [{ id: 1, name: 'child_seat', attributes: [
+    { id: 11, name: 'seat', values: ['driver', 'passenger', 'rear_left', 'rear_right'], default_value: 'driver' },
+    { id: 12, name: 'occupied', values: ['unknown', 'occupied', 'empty'], default_value: 'unknown' },
+    { id: 13, name: 'gaze_zone', values: ['road', 'phone'], default_value: 'road' }] }];
+  c2.labelById = (id) => LABELS.find((l) => l.id === id);
+  vm.createContext(c2);
+  vm.runInContext(src.match(/const STABLE_ATTR_KINDS = [^\n]+/)[0].replace('const ', 'var '), c2);
+  for (const n of ['attrNamed', 'boxIou', 'ptsBox', 'unsureNames', 'rememberUnsure', 'confirmedAt', 'propagateAttrs']) {
+    vm.runInContext(sourceOf(n), c2, { filename: n });
+  }
+  // frame 4: tool ghi ghế; bạn sửa seat, để nguyên occupied đang "cần xem"
+  const w = { label_id: 1, bbox: [100, 100, 200, 300], toolAttrs: { seat: 'rear_left', occupied: 'occupied' },
+    attributes: { seat: 'rear_right', occupied: 'occupied' }, review_attributes: ['occupied'] };
+  check('copy: mục cần xem bạn để nguyên = chưa xem', JSON.stringify(c2.unsureNames(w)) === '["occupied","gaze_zone"]', c2.unsureNames(w));
+  c2.rememberUnsure([w], [{ id: 55 }]);
+  const A = (seat, occ, gaze) => [{ spec_id: 11, value: seat }, { spec_id: 12, value: occ }, { spec_id: 13, value: gaze }];
+  const ann = { shapes: [
+    { id: 55, frame: 4, label_id: 1, type: 'rectangle', points: [100, 100, 200, 300], attributes: A('rear_right', 'occupied', 'phone') },
+    { id: 56, frame: 4, label_id: 1, type: 'rectangle', points: [400, 100, 500, 300], attributes: A('driver', 'empty', 'phone') }], tracks: [] };
+  const kinds = { seat: 'seat', occupied: 'occupied', 'gaze zone': 'gaze' };
+  const p1 = { label_id: 1, bbox: [102, 100, 202, 300], attr_kind: kinds, attributes: { seat: 'passenger' }, review_attributes: ['seat'] };
+  const p2 = { label_id: 1, bbox: [400, 102, 500, 300], attr_kind: kinds, attributes: {} };
+  const p3 = { label_id: 1, bbox: [800, 100, 900, 300], attr_kind: kinds, attributes: {} };
+  const r = c2.propagateAttrs([p1, p2, p3], ann, 5);
+  check('copy: giá trị bạn sửa được chép, hết "cần xem"', p1.attributes.seat === 'rear_right' && p1.attr_source.seat === 'chép từ frame 4'
+    && p1.attr_how.seat === 'copied' && !p1.review_attributes.includes('seat'), p1);
+  check('copy: không chép mục bạn chưa xem', p1.attributes.occupied === undefined, p1.attributes);
+  check('copy: không chép giá trị mặc định của task (nhãn tự làm)', p2.attributes.seat === undefined && p2.attributes.occupied === 'empty', p2.attributes);
+  check('copy: không chép thuộc tính đổi liên tục (hướng nhìn)', p1.attributes['gaze zone'] === undefined && p2.attributes['gaze zone'] === undefined);
+  check('copy: vật mới (không ghép được) giữ nguyên', Object.keys(p3.attributes).length === 0);
+  check('copy: đếm đúng', r && r.n === 2 && r.frame === 4, r);
+  check('copy: quá 5 frame thì thôi', c2.propagateAttrs([{ label_id: 1, bbox: [100, 100, 200, 300], attr_kind: kinds, attributes: {} }], ann, 10) === null);
+}
+
 sessionFlow().then(() => {
   console.log(`\n== userscript 3D logic: ${pass} pass, ${fail} fail ==`);
   process.exit(fail ? 1 : 0);

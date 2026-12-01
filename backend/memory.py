@@ -8,6 +8,9 @@ tool đã gợi ý. Từ đó tool học bốn thứ, riêng cho từng profile 
      luôn đi với một giá trị (đủ số lần, gần như không ngoại lệ), tool dùng nó cho các ảnh sau.
   3. Các lần bạn sửa: đưa cho Claude làm ví dụ ở các lần xem ảnh sau.
   4. Bài học: khi đủ nhiều lần sửa, Claude tóm thành vài câu luật cho project. Bạn xem và xoá được ở tab Tự học.
+  5. Ví dụ theo ngữ cảnh (0.9.15): giá trị bạn chốt kèm đặc trưng đo được của vật (vị trí hộp, góc đầu, màu / hình
+     biển báo...), tách theo label, thuộc tính và camera. Vật mới giống các ví dụ cũ thì tool điền theo đó
+     (backend/attr_measure.py). Giá trị bạn chưa xem (mặc định của task, mục "cần xem" bạn không đổi) không được lưu.
 Không lưu ảnh. Mọi thứ nằm trong thư mục dữ liệu của app trên máy bạn.
 """
 from __future__ import annotations
@@ -24,6 +27,8 @@ from .profiles import norm
 
 TOKEN_MIN = 2          # số lần tối thiểu một phần chữ của tên file đi với cùng một giá trị
 TOKEN_PURITY = 0.9     # tỉ lệ tối thiểu
+MAX_EXAMPLES = 400     # ví dụ theo ngữ cảnh giữ lại cho mỗi label|thuộc tính|camera (mới nhất)
+NEAR_K, NEAR_RADIUS = 5, 0.3   # số ví dụ gần nhất xét, và khoảng cách tối đa (đặc trưng đã chuẩn hoá về ~0..1)
 LESSON_EVERY = 15      # đủ chừng này lần sửa mới thì gợi ý tóm bài học
 MAX_CORRECTIONS = 400
 
@@ -64,6 +69,7 @@ class ProjectMemory:
         data.setdefault("corrections", [])   # [{label, field, tool, you, where, at}]
         data.setdefault("lessons", [])       # [{id, text, at, from}]
         data.setdefault("since_lesson", 0)
+        data.setdefault("examples", {})     # "label|attr|camera" -> [[đặc trưng, giá trị], ...]
         return data
 
     def _save(self, profile_id: str, data: dict) -> None:
@@ -93,6 +99,7 @@ class ProjectMemory:
                     seen.append(str(key)[:200])
                     del seen[:-5000]
                 final = {str(k): str(v) for k, v in (it.get("final") or {}).items() if v not in (None, "")}
+                feats, cam, unsure = it.get("feat") or {}, str(it.get("cam") or ""), set(it.get("unsure") or [])
                 tool = {str(k): str(v) for k, v in (it.get("tool") or {}).items() if v not in (None, "")}
                 where = str(it.get("where") or "")[:160]
                 if it.get("rejected"):
@@ -102,6 +109,11 @@ class ProjectMemory:
                     continue
                 for attr, value in final.items():
                     key = f"{norm(label)}|{norm(attr)}"
+                    feat = feats.get(attr)
+                    if cam and isinstance(feat, list) and feat and attr not in unsure:
+                        ex = data["examples"].setdefault(f"{key}|{cam}", [])
+                        ex.append([[float(x) for x in feat[:32]], value])
+                        del ex[:-MAX_EXAMPLES]
                     counts = data["values"].setdefault(key, {})
                     counts[value] = counts.get(value, 0) + 1
                     if it.get("kind") == "tag" and it.get("filename"):
@@ -155,6 +167,22 @@ class ProjectMemory:
         value, count = max(counts.items(), key=lambda kv: kv[1])
         return value, count / total
 
+    def neighbors(self, profile_id: str, label: str, attr: str, cam: str, feat: list[float],
+                  data: Optional[dict] = None) -> Optional[tuple[str, int, int]]:
+        """(giá trị nhiều nhất, số ví dụ đồng ý, số ví dụ gần) trong các ví dụ bạn đã chốt giống vật này nhất (cùng
+        label, thuộc tính, camera). Ví dụ xa hơn NEAR_RADIUS không tính: cảnh khác hẳn thì tool không dùng."""
+        data = data or self.load(profile_id)
+        ex = data.get("examples", {}).get(f"{norm(label)}|{norm(attr)}|{cam}") or []
+        if not ex or not feat:
+            return None
+        f = [float(x) for x in feat]
+        dist = sorted((sum((a - b) ** 2 for a, b in zip(e, f)) ** 0.5, v) for e, v in ex if len(e) == len(f))
+        near = [v for d, v in dist[:NEAR_K] if d <= NEAR_RADIUS]
+        if not near:
+            return None
+        value, agree = Counter(near).most_common(1)[0]
+        return value, agree, len(near)
+
     def examples(self, profile_id: str, labels: list[str], limit: int = 24, data: Optional[dict] = None) -> list[dict]:
         """Các lần sửa gần nhất của những label đang có trên frame: ví dụ cho Claude."""
         data = data or self.load(profile_id)
@@ -206,7 +234,8 @@ class ProjectMemory:
                     rules.append({"label": label, "attr": attr, "token": t, "value": value, "count": count})
         return {"corrections": len(data["corrections"]), "since_lesson": data.get("since_lesson", 0),
                 "lessons": data["lessons"], "file_rules": sorted(rules, key=lambda r: -r["count"])[:30],
-                "suggest_lessons": data.get("since_lesson", 0) >= LESSON_EVERY}
+                "suggest_lessons": data.get("since_lesson", 0) >= LESSON_EVERY,
+                "context_examples": sum(len(v) for v in data.get("examples", {}).values())}
 
     # ------------------------------------------------- cuboid 3D (0.9.6) ---
     def record_lidar(self, profile_id: str, dropped: list[dict], kept: list[dict]) -> dict:

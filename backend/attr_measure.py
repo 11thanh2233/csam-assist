@@ -76,6 +76,12 @@ def kind_of(label: str, attr: str, values: list[str]) -> Optional[str]:
         return "light_facing" if "light" in lab else "sign_facing" if "sign" in lab else None
     if "sign" in lab and a in ("group", "category", "type", "class", "kind", "nhom", "loai"):
         return "sign_group"
+    if a in ("seat", "seat position", "position", "location", "row", "seating", "seat location")             and any(set(v.split()) & ({"driver", "passenger", "codriver"} | REAR) for v in vals):
+        return "seat"
+    if a in ("whose", "owner", "belongs to", "belong", "person", "occupant", "of", "hand of", "who")             and any(set(v.split()) & {"driver", "passenger", "codriver"} for v in vals):
+        return "whose"
+    if "gaze" in a or a in ("attention", "looking", "look", "focus", "eye direction", "view direction", "looking at"):
+        return "gaze"
     if "belt" in a:
         return "seatbelt"
     if "wheel" in a:
@@ -210,7 +216,7 @@ def sign_state(image: np.ndarray, box: list[float]) -> tuple[Optional[str], list
 
 # ------------------------------------------------------------------ trong xe ---
 class _Finder:
-    """Tìm vật bằng model phân đoạn theo chữ, nhớ kết quả theo prompt trong một frame."""
+    """Tìm vật bằng model phân đoạn theo chữ, nhớ kết quả theo (prompt, ngưỡng) trong một frame."""
 
     def __init__(self, engine, state, shape):
         self.engine, self.state, self.shape, self.cache = engine, state, shape, {}
@@ -225,12 +231,12 @@ class _Finder:
             return None
         out = np.zeros(self.shape, bool)
         for prompt in prompts:
-            if prompt not in self.cache:
+            if (prompt, thr) not in self.cache:
                 try:
-                    self.cache[prompt] = [i.mask.astype(bool) for i in self.engine.segment_text(self.state, prompt, thr)]
+                    self.cache[(prompt, thr)] = [i.mask.astype(bool) for i in self.engine.segment_text(self.state, prompt, thr)]
                 except Exception:  # noqa: BLE001 - model lỗi: coi như không đo được
-                    self.cache[prompt] = None
-            for m in self.cache[prompt] or []:
+                    self.cache[(prompt, thr)] = None
+            for m in self.cache[(prompt, thr)] or []:
                 if m.shape == self.shape:
                     out |= m
         return out
@@ -245,17 +251,66 @@ def _box_frac(mask: np.ndarray, box: list[float]) -> float:
     return float(mask[y1:y2, x1:x2].mean())
 
 
-def _inside(inner: list[float], outer: list[float]) -> bool:
+def _inside(inner: list[float], outer: list[float], pad: float = 0.0) -> bool:
     cx, cy = (inner[0] + inner[2]) / 2, (inner[1] + inner[3]) / 2
-    return outer[0] <= cx <= outer[2] and outer[1] <= cy <= outer[3]
+    px, py = pad * (outer[2] - outer[0]), pad * (outer[3] - outer[1])
+    return outer[0] - px <= cx <= outer[2] + px and outer[1] - py <= cy <= outer[3] + py
 
 
 OCCUPANT = ("person", "child", "baby", "infant", "kid", "occupant", "passenger", "driver", "human")
-# MediaPipe: (góc ngoài, góc trong, mi trên, mi dưới) của mắt phải / trái của CHÍNH người trong ảnh
-EYES = {"right": (33, 133, 159, 145), "left": (263, 362, 386, 374)}
+CHILD_SEAT = ("child", "infant", "baby", "kid", "booster")
+REAR = {"rear", "back", "second", "behind", "row2"}
+# MediaPipe: (góc ngoài, góc trong, mi trên, mi dưới, con ngươi) của mắt phải / trái của CHÍNH người trong ảnh
+EYES = {"right": (33, 133, 159, 145, 468), "left": (263, 362, 386, 374, 473)}
 
 
-def _eye_open(face, image: np.ndarray, box: list[float]) -> Optional[dict]:
+def _seat_pick(values: list[str], row: str, side: Optional[str] = None) -> Optional[str]:
+    """Giá trị ghế: row = driver / passenger / rear (+ side left / right / middle). Không nhầm 'co_driver' với driver,
+    'rear_passenger' với ghế phụ trước."""
+    for v in values:
+        w = set(_words(v))
+        if row == "driver":
+            ok = ("driver" in w and not w & ({"co"} | REAR)) or w == {"front", "left"}
+        elif row == "passenger":
+            ok = (("passenger" in w or "codriver" in w or {"co", "driver"} <= w) and not w & REAR) or w == {"front", "right"}
+        else:
+            ok = bool(w & REAR) and (side is None or side in w or (side == "middle" and bool(w & {"middle", "center", "centre"})))
+        if ok:
+            return str(v)
+    return _seat_pick(values, "rear") if row == "rear" and side else None
+
+
+def _seat(values: list[str], label: str, box: list[float], image: np.ndarray, finder: _Finder):
+    """(giá trị, ghi chú, chưa chắc). Có vô lăng trong ảnh: cùng phía vô lăng + hàng trước = ghế lái. Không thấy vô
+    lăng: camera nhìn ra hàng ghế sau. Ghế trẻ em / em bé không bao giờ là ghế lái."""
+    h, w = image.shape[:2]
+    child = any(c in norm(label) for c in CHILD_SEAT)
+    cx, bh = (box[0] + box[2]) / 2 / w, (box[3] - box[1]) / h
+    wheel = finder.mask("steering wheel")
+    if wheel is None:
+        return None, "không có model để tìm vô lăng", True
+    if wheel.any():
+        wx = float(np.nonzero(wheel)[1].mean()) / w
+        same = (cx < 0.5) == (wx < 0.5)
+        if bh >= 0.45 or box[3] >= 0.9 * h:
+            if same and not child:
+                return _seat_pick(values, "driver"), "hàng trước, cùng phía vô lăng", False
+            return _seat_pick(values, "passenger"), "hàng trước, khác phía vô lăng", not same
+        side = "middle" if 0.4 <= cx <= 0.6 else ("left" if same else "right")
+        return _seat_pick(values, "rear", side), "hàng sau (giả định xe lái bên trái)", True
+    if any(set(_words(v)) & REAR for v in values):
+        side = "middle" if 0.4 <= cx <= 0.6 else ("right" if cx < 0.5 else "left")   # nhìn từ trước ra sau: trái ảnh = phải xe
+        return _seat_pick(values, "rear", side), "không thấy vô lăng: coi là camera nhìn ra hàng ghế sau", True
+    return None, "không thấy vô lăng nên không biết ghế lái ở phía nào", True
+
+
+def _allowed(label: str, kind: str, value: str) -> bool:
+    """Giá trị vô lý theo vật lý: ghế trẻ em / em bé không thể là ghế lái."""
+    return not (kind == "seat" and any(c in norm(label) for c in CHILD_SEAT) and _seat_pick([value], "driver"))
+
+
+def _landmarks(face, image: np.ndarray, box: list[float]) -> Optional[np.ndarray]:
+    """478 điểm mốc mặt (toạ độ trong ảnh cắt) của mặt trong hộp, hoặc None."""
     if face is None:
         return None
     x1, y1, x2, y2 = box
@@ -269,125 +324,334 @@ def _eye_open(face, image: np.ndarray, box: list[float]) -> Optional[dict]:
         faces = face.detect(np.ascontiguousarray(crop))
     except Exception:  # noqa: BLE001
         return None
-    if not faces or len(faces[0]) < 400:
+    if not faces or len(faces[0]) < 478:
         return None
-    lm = np.asarray(faces[0], float)
+    return np.asarray(faces[0], float)
+
+
+def _eyes(lm: np.ndarray) -> dict:
+    """Độ mở mắt (cao / rộng) và vị trí con ngươi (-1..1 theo chiều ngang / dọc của mắt) cho từng mắt."""
     out = {}
-    for side, (a, b, top, bot) in EYES.items():
-        width = np.linalg.norm(lm[a] - lm[b])
+    for side, (a, b, top, bot, iris) in EYES.items():
+        width = float(np.linalg.norm(lm[a] - lm[b]))
         if width < 3:
             continue
-        out[side] = float(np.linalg.norm(lm[top] - lm[bot]) / width) > 0.18
+        mid = (lm[a] + lm[b]) / 2
+        out[side] = {"open": float(np.linalg.norm(lm[top] - lm[bot]) / width),
+                     "h": float((lm[iris][0] - mid[0]) / (width / 2)), "v": float((lm[iris][1] - (lm[top][1] + lm[bot][1]) / 2) / width)}
     return out
 
 
+def head_pose(lm: np.ndarray) -> list[float]:
+    """[yaw, pitch, con ngươi ngang, con ngươi dọc]. yaw > 0: mũi lệch sang phải ẢNH (người quay sang trái của họ khi
+    camera đặt trước mặt); pitch > 0: cúi xuống."""
+    left, right, top, chin, nose = lm[234], lm[454], lm[10], lm[152], lm[1]
+    half_w = max(1.0, (right[0] - left[0]) / 2)
+    half_h = max(1.0, (chin[1] - top[1]) / 2)
+    yaw = (nose[0] - (left[0] + right[0]) / 2) / half_w
+    pitch = (nose[1] - (top[1] + chin[1]) / 2) / half_h - 0.2
+    eyes = _eyes(lm).values()
+    ih = float(np.mean([e["h"] for e in eyes])) if eyes else 0.0
+    iv = float(np.mean([e["v"] for e in eyes])) if eyes else 0.0
+    return [float(np.clip(yaw, -1.5, 1.5)), float(np.clip(pitch, -1.5, 1.5)), float(np.clip(ih, -1.5, 1.5)), float(np.clip(iv, -1, 1))]
+
+
+def _gaze(values: list[str], pose: list[float]):
+    """Vùng nhìn theo góc đầu + con ngươi (xe lái bên trái, camera trước mặt tài xế). Luôn là phỏng đoán đến khi tool
+    học đủ ví dụ bạn đã chốt cho đúng xe / camera này."""
+    yaw, pitch, ih, iv = pose
+    look, down = yaw + 0.6 * ih, pitch + 0.5 * iv
+    if down > 0.6 and abs(look) < 0.4:
+        return pick(values, "phone", "lap", "down", "mobile"), "cúi nhìn xuống", True
+    if down > 0.35:
+        if look < -0.3:
+            return pick(values, "infotainment", "center console", "console", "radio", "navigation", "center stack", "screen"), \
+                "nhìn xuống về phía giữa xe", True
+        return pick(values, "instrument cluster", "cluster", "dashboard", "speedometer", "instrument", "down"), "nhìn xuống bảng đồng hồ", True
+    if abs(look) <= 0.25:
+        sure = abs(look) <= 0.15 and abs(down) <= 0.2
+        return pick(values, "road", "front", "forward", "windshield", "ahead", "straight", "road ahead"), "nhìn thẳng", not sure
+    if look >= 0.45:
+        return pick(values, "left mirror", "left side mirror", "mirror left", "left window", "left"), "quay sang trái", True
+    if look <= -0.6:
+        return pick(values, "right mirror", "right side mirror", "mirror right", "passenger", "right window", "right"), "quay sang phải", True
+    if look < -0.25 and down < 0:
+        return pick(values, "rearview mirror", "rear view mirror", "rear mirror", "center mirror", "interior mirror"), \
+            "nhìn lên về phía giữa (gương chiếu hậu)", True
+    return None, "góc nhìn nằm giữa các vùng", True
+
+
+TORSO = (5, 6, 12, 11)      # COCO: vai trái, vai phải, hông phải, hông trái
+
+
+def _torso(body, image: np.ndarray, box: list[float]) -> Optional[np.ndarray]:
+    """Đa giác thân trên (vai + hông) khi pose thấy rõ cả hai vai và ít nhất một bên hông."""
+    if body is None:
+        return None
+    try:
+        coords, scores = body.estimate(image, [box])[0]
+    except Exception:  # noqa: BLE001
+        return None
+    coords, scores = np.asarray(coords, float), np.asarray(scores, float)
+    if len(scores) < 13 or min(scores[5], scores[6]) < 0.4 or max(scores[11], scores[12]) < 0.3:
+        return None
+    return coords[list(TORSO)]
+
+
+def _belt(values, p, proposals, image, finder, body):
+    """(giá trị, ghi chú, chưa chắc, đặc trưng). Thấy dây -> worn. not_worn chỉ khi pose thấy rõ vai + ngực, model dò ở
+    ngưỡng thấp vẫn không thấy dây, và ngực không bị vật khác che."""
+    box = p["bbox"]
+    m = finder.mask("seat belt", "seatbelt strap")
+    if m is None:
+        return None, "", True, None
+    frac = _box_frac(m, box)
+    if frac > 0.005:
+        return _pick_bool(values, True, "worn"), "thấy dây an toàn chéo qua người", False, [min(1.0, frac * 50), 1.0]
+    torso = _torso(body, image, box)
+    if torso is None:
+        return None, "model không thấy dây an toàn, pose không thấy rõ ngực: kiểm lại", True, [0.0, 0.0]
+    poly = np.zeros(image.shape[:2], np.uint8)
+    cv2.fillPoly(poly, [torso.astype(np.int32)], 1)
+    area = max(1, int(poly.sum()))
+    low = finder.mask("seat belt", "seatbelt strap", "safety belt", thr=0.2)
+    belt = float((low & poly.astype(bool)).sum()) / area if low is not None else 0.0
+    tb = [float(torso[:, 0].min()), float(torso[:, 1].min()), float(torso[:, 0].max()), float(torso[:, 1].max())]
+    covered = any(q is not p and q.get("bbox") and _box_frac(_box_mask(image.shape[:2], q["bbox"]), tb) > 0.4 for q in proposals)
+    if belt > 0.002 or covered:
+        return None, "có thể có dây hoặc ngực bị che: kiểm lại", True, [min(1.0, belt * 50), 1.0]
+    return _pick_bool(values, False, "worn"), "thấy rõ vai và ngực nhưng không thấy dây an toàn", True, [0.0, 1.0]
+
+
+def _box_mask(shape, box) -> np.ndarray:
+    m = np.zeros(shape, bool)
+    x1, y1, x2, y2 = [int(round(v)) for v in box]
+    m[max(0, y1):max(0, y2), max(0, x1):max(0, x2)] = True
+    return m
+
+
+def _whose(values, p, proposals, by_id):
+    """Tay của ai: người có hộp chứa bàn tay (nhỏ nhất nếu nhiều hộp chồng nhau) -> ghế của người đó."""
+    hand = p["bbox"]
+    people = [q for q in proposals if q is not p and q.get("bbox") and _inside(hand, q["bbox"], 0.1)
+              and any(w in norm(q.get("label_name") or "") for w in OCCUPANT)
+              and not any(w in norm(q.get("label_name") or "") for w in ("seat", "hand", "face"))]
+    if not people:
+        return None, "không thấy hộp người chứa bàn tay này", True
+    q = min(people, key=lambda q: (q["bbox"][2] - q["bbox"][0]) * (q["bbox"][3] - q["bbox"][1]))
+    qcfg = by_id.get(q.get("label_id")) or {}
+    for a in qcfg.get("label_attributes") or []:
+        if kind_of(qcfg.get("name") or "", a["name"], [str(v) for v in a.get("values") or []]) != "seat":
+            continue
+        seat = (q.get("attributes") or {}).get(norm(a["name"]))
+        if not seat:
+            break
+        role = "driver" if _seat_pick([seat], "driver") else "passenger" if _seat_pick([seat], "passenger") else "rear"
+        value = _seat_pick(values, role) or (_seat_pick(values, "passenger") if role == "rear" else None)
+        return value, f"bàn tay nằm trong hộp {q.get('label_name')} ({seat})", a["name"] in (q.get("review_attributes") or [])
+    name = norm(q.get("label_name") or "")
+    role = "driver" if "driver" in name else "passenger" if "passenger" in name else None
+    return (_seat_pick(values, role), f"bàn tay nằm trong hộp {q.get('label_name')}", False) if role else \
+        (None, "người chứa bàn tay chưa có ghế", True)
+
+
+# ------------------------------------------------------------- đặc trưng để học ---
+def camera_key(image: np.ndarray, filename: str = "") -> str:
+    """Phần học tách theo camera: cỡ ảnh + mã camera trong tên file (FV / RV / MVL / MVR / camNN) nếu có."""
+    import re
+
+    from .memory import name_tokens
+
+    h, w = image.shape[:2]
+    codes = [t for t in name_tokens(filename) if t in ("fv", "rv", "mvl", "mvr", "ir", "rgb") or re.fullmatch(r"cam\d+", t)]
+    return f"{w}x{h}:{codes[0]}" if codes else f"{w}x{h}"
+
+
+def _geom(box: list[float], shape) -> list[float]:
+    h, w = shape[:2]
+    return [(box[0] + box[2]) / 2 / w, (box[1] + box[3]) / 2 / h, (box[2] - box[0]) / w, (box[3] - box[1]) / h]
+
+
+def _color(image: np.ndarray, box: list[float]) -> list[float]:
+    x1, y1, x2, y2 = [int(round(v)) for v in box]
+    crop = image[max(0, y1):max(0, y2), max(0, x1):max(0, x2)]
+    if crop.size == 0 or crop.ndim != 3:
+        return [0.0, 0.0, 0.0, 0.0]
+    hsv = cv2.cvtColor(np.ascontiguousarray(crop.astype(np.uint8)), cv2.COLOR_RGB2HSV).reshape(-1, 3).astype(float)
+    ang = hsv[:, 0] * np.pi / 90
+    s = hsv[:, 1] / 255
+    return [float((s * np.cos(ang)).mean()), float((s * np.sin(ang)).mean()), float(s.mean()), float(hsv[:, 2].mean() / 255)]
+
+
+def _sign_feat(image: np.ndarray, box: list[float]) -> Optional[list[float]]:
+    x1, y1, x2, y2 = [int(round(v)) for v in box]
+    crop = image[max(0, y1):max(0, y2), max(0, x1):max(0, x2)]
+    if crop.size == 0 or min(crop.shape[:2]) < 5:
+        return None
+    c = _colors(crop)
+    hsv = cv2.cvtColor(np.ascontiguousarray(crop.astype(np.uint8)), cv2.COLOR_RGB2HSV)
+    vivid = (hsv[..., 1] >= 90) & (hsv[..., 2] >= 60)
+    shape = _shape(vivid) if vivid.mean() >= 0.04 else "rect"
+    hh, ww = crop.shape[:2]
+    return [c["red"], c["yellow"], c["green"], c["blue"], c["white"], min(1.0, ww / max(1, hh) / 3)] + \
+        [1.0 if shape == s else 0.0 for s in ("circle", "triangle", "rect", "octagon")]
+
+
 # ------------------------------------------------------------------ chạy ---
+LEARN_MIN, LEARN_PURITY = 3, 0.8      # tự điền theo điều đã học khi >= 3 ví dụ gần nhất đồng ý (>= 80%)
+GEOMETRY = {"truncated", "truncation", "occluded", "occlusion", "edge zone", "edgezone"}
+
+
 def measure(proposals: list[dict], image: np.ndarray, cfgs: list[dict], engine=None, state: Any = None, face=None,
-            overwrite: bool = False) -> int:
-    """Điền thuộc tính đo được cho từng đề xuất / nhãn. overwrite=False: không đè giá trị tool đã điền trước đó
-    (truncated, occluded...). Trả số giá trị đã điền."""
+            overwrite: bool = False, learned=None, body=None) -> int:
+    """Điền thuộc tính cho từng đề xuất / nhãn. Thứ tự: điều đã học từ nhãn bạn chốt (đủ ví dụ) > đo trên ảnh >
+    gợi ý từ ít ví dụ (đánh dấu cần xem) > để trống (giá trị mặc định của task, đánh dấu cần xem).
+    learned(label, attr, đặc trưng) -> (giá trị, số ví dụ đồng ý, số ví dụ gần) | None.
+    overwrite=False: không đè giá trị tool đã điền trước đó (truncated, occluded...). Mỗi đề xuất được ghi thêm
+    attr_kind (loại thuộc tính, để panel biết thuộc tính nào chép được từ frame trước), attr_source (giá trị lấy từ
+    đâu) và attr_feat (đặc trưng gửi lại khi bạn ghi, để tool học). Trả số giá trị đã điền."""
     by_id = {c["label_id"]: c for c in cfgs}
     finder = _Finder(engine, state, image.shape[:2])
     face_model = face.get() if face is not None and hasattr(face, "get") else face
-    eye_cache: dict[int, Optional[dict]] = {}
+    body_model = body.get() if body is not None and hasattr(body, "get") else body
+    lms: dict[int, Optional[np.ndarray]] = {}
     filled = 0
-    for idx, p in enumerate(proposals):
-        cfg = by_id.get(p.get("label_id")) or {}
-        box = p.get("bbox")
-        if not box or not cfg.get("label_attributes"):
-            continue
-        label = cfg.get("name") or p.get("label_name") or ""
-        attrs = p.setdefault("attributes", {})
-        done = dict(p.get("auto_attributes") or {})
-        review = list(p.get("review_attributes") or [])
-        light = sign = None
-        for a in cfg["label_attributes"]:
-            name, values = a["name"], [str(v) for v in a.get("values") or []]
-            key = norm(name)
-            if not overwrite and key in done:
+    for phase in (0, 1):                      # 'whose' cần ghế của người đã đo ở lượt đầu
+        for idx, p in enumerate(proposals):
+            cfg = by_id.get(p.get("label_id")) or {}
+            box = p.get("bbox")
+            if not box or not cfg.get("label_attributes"):
                 continue
-            kind = kind_of(label, name, values)
-            if kind is None:
-                continue
-            value, note, unsure = None, "", True
-            if kind in ("light_color", "light_facing"):
-                light = light or light_state(image, box)
-                facing, color, note = light
-                if kind == "light_color":
-                    value = pick(values, color) if color else None
-                    unsure = color in (None, "unknown")
-                elif facing == "side":
-                    value = pick(values, "side") or pick(values, "back", "rear")
-                else:
-                    value = pick(values, facing) if facing else None
-                    unsure = facing is None
-            elif kind in ("sign_group", "sign_facing"):
-                sign = sign or sign_state(image, box)
-                facing, groups, note = sign
-                if kind == "sign_facing":
-                    value = pick(values, facing) or (pick(values, "back", "rear") if facing == "side" else None) if facing else None
-                    unsure = facing != "front"
-                elif facing == "front":
-                    value = next((v for g in groups for v in [pick(values, *SIGN_GROUPS[g])] if v), None)
-                else:
-                    value = pick(values, "unknown", "other")
-                    note = note or "không thấy mặt biển"
-            elif kind == "seatbelt":
-                m = finder.mask("seat belt", "seatbelt strap")
-                if m is not None and _box_frac(m, box) > 0.005:
-                    value, note, unsure = _pick_bool(values, True, "worn"), "thấy dây an toàn chéo qua người", False
-                elif m is not None:
-                    note = "model không thấy dây an toàn trong hộp: kiểm lại"
-            elif kind == "on_wheel":
-                m = finder.mask("steering wheel")
-                if m is not None and m.any():
-                    k = max(3, int(0.02 * max(image.shape[:2])) | 1)
-                    near = cv2.dilate(m.astype(np.uint8), np.ones((k, k), np.uint8)).astype(bool)
-                    on = _box_frac(near, box) > 0.15
-                    value = _pick_bool(values, on, "wheel")
-                    note, unsure = ("tay chạm vô lăng" if on else "tay không chạm vô lăng"), False
-                elif m is not None:
-                    note = "model không thấy vô lăng"
-            elif kind == "occupied":
-                kids = [q for q in proposals if q is not p and q.get("bbox") and _inside(q["bbox"], box)
-                        and any(w in norm(q.get("label_name") or "") for w in OCCUPANT)]
-                m = None if kids else finder.mask("baby", "child", "person")
-                full = bool(kids) or (m is not None and _box_frac(m, box) > 0.08)
-                if kids or m is not None:
-                    value = pick(values, "occupied", negative=False) or _pick_bool(values, full, "occupied") if full \
-                        else (pick(values, "empty") or _pick_bool(values, False, "occupied"))
-                    note = "có người / em bé trong ghế" if full else "không thấy ai trong ghế"
-                    unsure = not full
-            elif kind == "glasses":
-                m = finder.mask("eyeglasses", "sunglasses")
-                if m is not None:
-                    on = _box_frac(m, box) > 0.02
-                    value, note, unsure = _pick_bool(values, on, "glasses"), ("thấy kính" if on else "không thấy kính"), not on
-            elif kind.startswith("eye"):
-                if idx not in eye_cache:
-                    eye_cache[idx] = _eye_open(face_model, image, box)
-                eyes = eye_cache[idx]
-                if eyes:
-                    sides = ["left", "right"] if kind == "eyes" else [kind.split("_")[1]]
-                    states = [eyes[s] for s in sides if s in eyes]
-                    if states:
-                        is_open = all(states)
-                        value = pick(values, "open", "opened") if is_open else pick(values, "closed", "close")
-                        note, unsure = ("mắt mở" if is_open else "mắt nhắm") + " (đo từ điểm mốc mặt)", False
-            if value is None:
-                if name not in review:
+            label = cfg.get("name") or p.get("label_name") or ""
+            attrs = p.setdefault("attributes", {})
+            done = dict(p.get("auto_attributes") or {})
+            review = list(p.get("review_attributes") or [])
+            light = sign = None
+            for a in cfg["label_attributes"]:
+                name, values = a["name"], [str(v) for v in a.get("values") or []]
+                key = norm(name)
+                kind = kind_of(label, name, values) or \
+                    ("generic" if len(values) >= 2 and key.replace("_", " ") not in GEOMETRY else None)
+                if kind is None or (kind == "whose") != (phase == 1):
+                    continue
+                p.setdefault("attr_kind", {})[key] = kind
+                if not overwrite and key in done:
+                    continue
+                if kind in ("gaze", "eyes", "eye_left", "eye_right") and idx not in lms:
+                    lms[idx] = _landmarks(face_model, image, box)
+                lm = lms.get(idx)
+                value, note, unsure, feat = None, "", True, None
+                if kind in ("light_color", "light_facing"):
+                    light = light or light_state(image, box)
+                    facing, color, note = light
+                    if kind == "light_color":
+                        value = pick(values, color) if color else None
+                        unsure = color in (None, "unknown")
+                    else:
+                        feat = _geom(box, image.shape)
+                        value = (pick(values, "side") or pick(values, "back", "rear")) if facing == "side" else \
+                            (pick(values, facing) if facing else None)
+                        unsure = facing != "front"
+                elif kind in ("sign_group", "sign_facing"):
+                    sign = sign or sign_state(image, box)
+                    facing, groups, note = sign
+                    feat = _sign_feat(image, box)
+                    if kind == "sign_facing":
+                        value = pick(values, facing) or (pick(values, "back", "rear") if facing == "side" else None) if facing else None
+                        unsure = facing != "front"
+                    elif facing == "front":
+                        value = next((v for g in groups for v in [pick(values, *SIGN_GROUPS[g])] if v), None)
+                    else:
+                        value = pick(values, "unknown", "other")
+                        note = note or "không thấy mặt biển"
+                elif kind == "seat":
+                    feat = _geom(box, image.shape)
+                    value, note, unsure = _seat(values, label, box, image, finder)
+                elif kind == "whose":
+                    feat = _geom(box, image.shape)
+                    value, note, unsure = _whose(values, p, proposals, by_id)
+                elif kind == "seatbelt":
+                    value, note, unsure, feat = _belt(values, p, proposals, image, finder, body_model)
+                elif kind == "gaze":
+                    if lm is not None:
+                        feat = head_pose(lm)
+                        value, note, unsure = _gaze(values, feat)
+                    else:
+                        note = "không thấy rõ mặt để đo hướng nhìn"
+                elif kind == "on_wheel":
+                    feat = _geom(box, image.shape)
+                    m = finder.mask("steering wheel")
+                    if m is not None and m.any():
+                        k = max(3, int(0.02 * max(image.shape[:2])) | 1)
+                        near = cv2.dilate(m.astype(np.uint8), np.ones((k, k), np.uint8)).astype(bool)
+                        on = _box_frac(near, box) > 0.15
+                        value = _pick_bool(values, on, "wheel")
+                        note, unsure = ("tay chạm vô lăng" if on else "tay không chạm vô lăng"), False
+                    elif m is not None:
+                        note = "model không thấy vô lăng"
+                elif kind == "occupied":
+                    feat = _geom(box, image.shape) + _color(image, box)
+                    kids = [q for q in proposals if q is not p and q.get("bbox") and _inside(q["bbox"], box)
+                            and any(w in norm(q.get("label_name") or "") for w in OCCUPANT)]
+                    m = None if kids else finder.mask("baby", "child", "person")
+                    full = bool(kids) or (m is not None and _box_frac(m, box) > 0.08)
+                    if kids or m is not None:
+                        value = pick(values, "occupied", negative=False) or _pick_bool(values, full, "occupied") if full \
+                            else (pick(values, "empty") or _pick_bool(values, False, "occupied"))
+                        note = "có người / em bé trong ghế" if full else "không thấy ai trong ghế"
+                        unsure = not full
+                elif kind == "glasses":
+                    feat = _geom(box, image.shape) + _color(image, box)
+                    m = finder.mask("eyeglasses", "sunglasses")
+                    if m is not None:
+                        on = _box_frac(m, box) > 0.02
+                        value, note, unsure = _pick_bool(values, on, "glasses"), ("thấy kính" if on else "không thấy kính"), not on
+                elif kind.startswith("eye"):
+                    eyes = _eyes(lm) if lm is not None else {}
+                    if eyes:
+                        feat = [min(1.0, eyes.get(s, {}).get("open", 0.0) * 3) for s in ("left", "right")]
+                        sides = ["left", "right"] if kind == "eyes" else [kind.split("_")[1]]
+                        states = [eyes[s]["open"] > 0.18 for s in sides if s in eyes]
+                        if states:
+                            is_open = all(states)
+                            value = pick(values, "open", "opened") if is_open else pick(values, "closed", "close")
+                            note, unsure = ("mắt mở" if is_open else "mắt nhắm") + " (đo từ điểm mốc mặt)", False
+                else:                                   # generic: không đo được, chỉ học từ nhãn bạn chốt
+                    feat = _geom(box, image.shape) + _color(image, box)
+                source = "đo trên ảnh" if value is not None else ""
+                how = "measured"
+                if feat is not None:
+                    p.setdefault("attr_feat", {})[name] = [round(float(x), 4) for x in feat]
+                    hint = learned(label, name, feat) if learned else None
+                    if hint and hint[0] in values and _allowed(label, kind, hint[0]):
+                        hv, agree, near = hint
+                        if agree >= LEARN_MIN and agree / max(1, near) >= LEARN_PURITY:
+                            if value is not None and value != hv:
+                                note = f"đo trên ảnh ra {value}, nhưng {agree} ví dụ bạn đã chốt giống vật này là {hv}"
+                            value, unsure, source, how = hv, False, f"học từ {agree} ví dụ bạn đã chốt", "learned"
+                        elif value is None:
+                            value, unsure, how = hv, True, "suggest"
+                            source = f"gợi ý từ {agree}/{near} ví dụ (cần {LEARN_MIN} ví dụ đồng ý mới tự điền)"
+                if value is not None and not _allowed(label, kind, value):
+                    value, note = None, "ghế trẻ em không thể là ghế lái"
+                if value is None:
+                    if name not in review:
+                        review.append(name)
+                    if note:
+                        add_flag(p.setdefault("flags", []), "ATTRIBUTE_CHECK", f"{name}: {note}.")
+                    continue
+                attrs[key] = value
+                done[key] = value
+                p.setdefault("attr_source", {})[key] = source
+                p.setdefault("attr_how", {})[key] = how          # mã máy (không bị dịch): measured / learned / suggest
+                filled += 1
+                if unsure and name not in review:
                     review.append(name)
+                elif not unsure and name in review:
+                    review.remove(name)
                 if note:
-                    add_flag(p.setdefault("flags", []), "ATTRIBUTE_CHECK", f"{name}: {note}.")
-                continue
-            attrs[key] = value
-            done[key] = value
-            filled += 1
-            if unsure and name not in review:
-                review.append(name)
-            if note:
-                add_flag(p.setdefault("flags", []), "ATTRIBUTE_CHECK", f"{name} = {value}: {note}.")
-        p["auto_attributes"] = done
-        if review:
-            p["review_attributes"] = review
+                    add_flag(p.setdefault("flags", []), "ATTRIBUTE_CHECK", f"{name} = {value}: {note}.")
+            p["auto_attributes"] = done
+            if review:
+                p["review_attributes"] = review
     return filled
