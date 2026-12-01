@@ -1,0 +1,16 @@
+# Thư mục / file graphify bỏ qua khi quét (cú pháp như .gitignore)
+graphify-out/
+node_modules/
+build/
+dist/
+models/
+third_party/
+# extension 3D cũ đã gộp vào userscript/tools-3d.user.js, chỉ còn bản chưa commit trên máy
+cvat3d-helpers-extension/
+*.zip
+# dữ liệu của người dùng / do tool sinh ra
+guideline_library/runs/
+guideline_library/learning/
+guideline_library/lessons.jsonl
+profiles/auto_*.yaml
+settings.local.json

@@ -16,3 +16,6 @@ guideline_library/learning/
 build/
 dist/
 settings.local.json
+
+# graphify (knowledge graph local)
+graphify-out/
