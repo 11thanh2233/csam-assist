@@ -1,4 +1,4 @@
-# Checklist 0.9.16 (chưa phát hành)
+# Checklist 0.9.16 (phát hành 2026-12-01)
 
 Nguồn: phản hồi sau 0.9.15 (kiểm bản mới, công cụ 3D, hoàn tác tag, ghế driver / passenger, luật guideline em bé trong nôi)
 và mục "Ý tưởng / việc để sau" của `HANDOFF.md` (lấy từ `docs/design/qol-audit.md`).

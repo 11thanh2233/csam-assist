@@ -3,6 +3,22 @@
 Mỗi bản một mục `## <bản>`. App hiện các mục này trong khung "Có gì mới" sau khi cập nhật, và bước build lấy đúng
 mục của bản đang phát hành làm ghi chú trên GitHub Releases.
 
+## 0.9.16 (2026-12-01)
+
+Sửa theo phản hồi sau 0.9.15: hoàn tác cả tag, ghế tài xế, luật "không gán" đọc từ guideline, thêm công cụ 3D. Chi tiết ở
+`docs/CHECKLIST_0.9.16.md`.
+
+- **Kiểm bản mới mỗi lần mở app** (trước đây tối đa một lần mỗi ngày); tắt được ở Cài đặt.
+- **Hoàn tác** lần ghi "Tag & thuộc tính của nhãn đã có": xoá tag tool tạo, trả lại giá trị cũ của nhãn / tag tool sửa.
+- **Ghế tài xế:** vô lăng nằm trong bề ngang hộp người = tài xế; mỗi xe một tài xế (người xa vô lăng hơn thành passenger,
+  cần xem). **Tay của ai** chọn hộp người chứa nhiều phần bàn tay nhất, và đổi theo khi bạn sửa ghế của người đó.
+- **Luật "không gán X khi nằm trong Y" theo project** (vd không gán person / hand cho em bé trong nôi): AI đọc từ
+  guideline, hoặc tool tìm câu dặn trong guideline để bạn thêm; sửa ở tab Guideline. Lúc Gợi ý, đề xuất khớp luật bị bỏ
+  tick và có cờ Guideline (bạn vẫn tick lại được).
+- **Công cụ 3D:** số mét trên vòng khoảng cách; chọn nhiều cuboid (Shift + bấm) rồi xoay / đặt xuống đất / chỉ giữ điểm /
+  copy cả nhóm; chiếu cuboid lên ảnh camera khi bạn dán hiệu chỉnh camera (K, T); icon và màu theo hệ thiết kế.
+- Panel: ô thuộc tính vàng chỉ khi tool đánh dấu cần xem; giá trị tool chưa điền viền nét đứt.
+
 ## 0.9.15 (2026-12-01)
 
 Thuộc tính đo từ ảnh khi không bật Claude, tool học theo nhãn bạn chốt, OCR biển báo, giao diện panel mới. Chi tiết ở

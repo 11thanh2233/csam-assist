@@ -3,6 +3,25 @@
 English version of `docs/CHANGELOG.md`: one `## <version>` section per release, same versions. The app shows these
 sections in the "What's new" box when the interface language is English, and the release notes on GitHub include both.
 
+## 0.9.16 (2026-12-01)
+
+Fixes from feedback after 0.9.15: undo also covers tags, driver seat, do-not-annotate rules read from the guideline, more 3D
+tools. Details in `docs/CHECKLIST_0.9.16.md` (Vietnamese).
+
+- **Checks for a new version every time the app opens** (was at most once a day); can be turned off in Settings.
+- **Undo** now covers "Tags & attributes of existing labels": deletes tags the tool created and restores the previous
+  values of labels / tags it changed.
+- **Driver seat:** the person whose box spans the steering wheel is the driver; one driver per car (the person farther
+  from the wheel becomes passenger, marked for review). **Whose hand** picks the person box holding most of the hand and
+  follows when you change that person's seat.
+- **Per-project "do not annotate X inside Y" rules** (e.g. no person / hand for a baby in a crib): read by AI from the
+  guideline, or the tool finds the guideline sentence for you to add; edit them in the Guideline tab. When suggesting,
+  matching proposals are unticked and get a Guideline flag (you can still tick them).
+- **3D tools:** metres on the distance rings; select several cuboids (Shift + click) and rotate / put on ground / keep only
+  their points / copy the whole group; project cuboids onto camera images once you paste the camera calibration (K, T);
+  icons and colours from the design system.
+- Panel: attribute cells are yellow only when the tool marks them for review; values the tool did not fill get a dashed border.
+
 ## 0.9.15 (2026-12-01)
 
 Attributes measured from the image without Claude, the tool learns from labels you confirm, sign OCR, new panel layout.
