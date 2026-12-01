@@ -899,7 +899,8 @@ def light_color(image: np.ndarray, box: list[float]) -> Optional[str]:
     if np.count_nonzero(halo) < 2:
         return None
     hue = hsv[..., 0][halo].astype(float) * 2   # OpenCV: 0..180 -> độ
-    votes = {"red": np.count_nonzero((hue < 18) | (hue > 330)), "yellow": np.count_nonzero((hue >= 18) & (hue < 62)),
+    # bóng đỏ qua camera thường ra cam (~8-25°), bóng vàng ~30-45° (đo trên ảnh đường thật)
+    votes = {"red": np.count_nonzero((hue < 28) | (hue > 330)), "yellow": np.count_nonzero((hue >= 28) & (hue < 65)),
              "green": np.count_nonzero((hue >= 75) & (hue < 210))}
     best = sorted(votes.values())
     if best[-1] < 2 or best[-1] < 1.5 * best[-2]:
@@ -943,9 +944,12 @@ def apply_attr_rules(proposals: list[dict], image: np.ndarray, cfgs: list[dict])
                     edge = ((bx - cx) ** 2 + (by - cy) ** 2) ** 0.5 > 0.8 * r
                     value = _pick_value(vals, "true" if edge else "false") if vals else ("true" if edge else "false")
             elif rule == "light_color" and box:
-                color = light_color(image, box)
-                if color == "none":     # không thấy mặt đèn sáng: nhìn nghiêng / từ sau thì không biết màu
-                    color = "unknown" if _pick_value(vals, "unknown") else None
+                from .attr_measure import light_state
+
+                # 0.9.15: không bóng nào sáng mà thấy rõ các ô đèn -> off; không thấy mặt đèn -> unknown
+                color = light_state(image, box)[1]
+                if color == "unknown" and not _pick_value(vals, "unknown"):
+                    color = None
                 value = _pick_value(vals, color) if color else None
                 if color == "unknown" or value is None:
                     review.append(name)

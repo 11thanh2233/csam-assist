@@ -366,6 +366,8 @@ def apply(result: dict, proposals: list[dict], items: list[dict], cfgs: list[dic
                 p.setdefault("review_attributes", [])
                 if name not in p["review_attributes"]:
                     p["review_attributes"].append(name)
+            elif name in (p.get("review_attributes") or []):     # Claude chắc chắn: bỏ dấu "cần xem" của phần đo ảnh
+                p["review_attributes"].remove(name)
         if llm_attrs:
             p["llm_attributes"] = llm_attrs
             p["auto_attributes"] = dict(p.get("auto_attributes") or {}, **{norm(k): v for k, v in llm_attrs.items()})

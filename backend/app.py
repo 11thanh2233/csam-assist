@@ -23,7 +23,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 
-from . import __version__, datatools, keypoints, pipeline, qa, tracking
+from . import __version__, attr_measure, datatools, keypoints, pipeline, qa, tracking
 from . import geometry as G
 from .config import settings
 from .engines import Engine, create_engine
@@ -809,6 +809,8 @@ def propose(req: ProposeReq) -> dict:
             result["custom_labels"] = sorted(custom["names"])
         else:
             result = pipeline.propose(rt.engine, state, image, profile, cfgs, req.existing)
+    # 0.9.15: đo thuộc tính từ ảnh (đèn, biển báo, người trong xe...) cả khi không bật Claude
+    attr_measure.measure(result["proposals"], image, cfgs, rt.engine, state, rt.face)
     if req.quality in REID_QUALITY and profile.get("mode") != "keypoints":
         # 0.9.6: hộp bàn tay có thuộc tính trái / phải: điền theo pose toàn thân (Claude xem sau vẫn sửa được)
         keypoints.hand_sides(rt.engine, state, image, result["proposals"], cfgs, rt.wholebody, result.setdefault("warnings", []))
@@ -843,6 +845,8 @@ def attributes_review(req: AttrReviewReq) -> dict:
                       "bbox": box, "points": s.get("points"), "elements": [], "flags": [],
                       "attributes": {norm(k): str(v) for k, v in (s.get("attributes") or {}).items()}})
     old_attrs = [dict(p["attributes"]) for p in props]
+    # 0.9.15: đo lại thuộc tính từ ảnh, không cần Claude (model chỉ chạy khi có thuộc tính cần nó)
+    attr_measure.measure(props, image, cfgs, rt.engine, lambda: image_state(req.image_b64)[1], rt.face, overwrite=True)
     tag_cfgs = [c for c in cfgs if c["shape"] == "tag" and c["enabled"] and c["supported"]]
     mem = rt.memory.load(profile["id"]) if rt.memory else None
     guess = (lambda label, attr: rt.memory.token_guess(profile["id"], label, attr, req.filename, mem)) if mem and req.filename else None
@@ -850,7 +854,7 @@ def attributes_review(req: AttrReviewReq) -> dict:
     warnings, llm = [], {"used": False}
     if req.use_llm and (props or tag_cfgs):
         if rt.judge is None or not rt.judge.available():
-            warnings.append("Chưa bật Claude: tag chỉ đoán bằng cách đo ảnh và điều đã học, thuộc tính của nhãn không được rà.")
+            warnings.append("Chưa bật Claude: tag và thuộc tính chỉ đoán bằng cách đo ảnh và điều đã học.")
         else:
             labels = sorted({p["label_name"] for p in props} | {c["name"] for c in tag_cfgs})
             memory = {"lessons": mem["lessons"], "examples": rt.memory.examples(profile["id"], labels, data=mem)} if mem else {}
