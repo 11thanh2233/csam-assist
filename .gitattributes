@@ -1,0 +1,9 @@
+# File nhị phân: không đổi dòng (CRLF/LF), không diff dạng chữ
+*.png binary
+*.jpg binary
+*.ico binary
+*.bmp binary
+*.zip binary
+*.onnx binary
+*.pt binary
+*.safetensors binary
