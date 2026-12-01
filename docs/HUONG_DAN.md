@@ -72,22 +72,26 @@ khi bật máy có thể mất vài phút.
 - Chưa từng chạy CVAT (chưa có container): bấm **Chọn thư mục CVAT**, chọn thư mục bạn đã tải CVAT về (có file
   `docker-compose.yml`). App sẽ chạy `docker compose up -d` trong đó; lần đầu phải tải vài GB.
 
-Mở một job trong CVAT, panel **SAM3** tự hiện ở góc phải.
+Mở một job trong CVAT, panel **Label Assist** tự hiện ở góc phải.
 
 ![Panel SAM3 nằm bên phải trang CVAT](images/guide/panel-tren-cvat.png)
 
 **Gán từng frame:**
 
-1. Bấm **Gợi ý nhãn cho frame này** (hoặc `Alt+G`). Sau vài giây đề xuất hiện trên ảnh và trong danh sách.
+1. Bấm **Gợi ý nhãn cho frame này** (hoặc `Alt+G`). Sau vài giây đề xuất hiện trên ảnh và trong danh sách. Danh sách
+   nằm ngay đầu panel; nút gợi ý thu thành **Gợi ý lại** nhỏ phía trên.
 2. **Duyệt danh sách:**
    - Rê chuột vào một dòng để thấy đề xuất đó trên ảnh.
    - Bỏ tick đề xuất sai.
    - Đổi label ở ô chọn trên dòng.
-   - **Thuộc tính** chọn ngay trên dòng: giá trị tool hoặc Claude đã chọn sẵn, ô vàng là chỗ bạn cần chọn. Bấm nút
-     `occluded` / `visible` để đổi.
+   - **Thuộc tính** chọn ngay trên dòng: giá trị tool hoặc Claude đã chọn sẵn, ô vàng là chỗ bạn cần chọn. Icon nhỏ
+     cạnh tên thuộc tính cho biết giá trị từ đâu: chép từ frame trước, học từ ví dụ bạn đã chốt, hoặc Claude chọn
+     (rê chuột để xem). Nút hình con mắt trên dòng đổi `visible` / `occluded`.
+   - `J` / `K` (giữ Alt) chọn dòng, `Alt+X` bật / tắt dòng đang chọn; rê chuột vào icon bàn phím cạnh **Chọn hết** để
+     xem lại.
    - Dòng có cờ là chỗ tool không chắc, nên xem kỹ.
-3. **Sót vật?** Chọn label ở ô cạnh nút **Vẽ hộp**, bấm **Vẽ hộp** rồi kéo hộp quanh vật. **Tìm tương tự** tìm mọi
-   vật giống vật trong hộp.
+3. **Sót vật?** Mở mục **Tự vẽ thêm một nhãn** ở cuối danh sách, chọn label, bấm **Vẽ hộp** rồi kéo hộp quanh vật.
+   **Tìm tương tự** tìm mọi vật giống vật trong hộp.
 4. **Ghi:** thanh Ghi luôn nằm dưới cùng panel.
    - Nút lớn **Ghi N, sang frame tiếp** (`Alt+Enter`): ghi rồi sang frame sau. Cách này nhanh nhất vì frame sau đã được
      gợi ý sẵn trong lúc bạn duyệt.
@@ -95,6 +99,10 @@ Mở một job trong CVAT, panel **SAM3** tự hiện ở góc phải.
 5. Sửa tay chỗ cần sửa bằng công cụ của CVAT, rồi `Ctrl+S`.
 
 Ghi nhầm? Bấm **Hoàn tác** ở thanh Ghi (`Alt+Z`), bấm nhiều lần để lùi tiếp.
+
+**Panel che ảnh?** Bấm nút thu gọn (dấu gạch ngang ở góc phải trên của panel). Khi frame đang có đề xuất, panel chỉ
+còn thanh Ghi: đề xuất vẫn hiện trên ảnh, bạn vẫn duyệt bằng phím và ghi bằng `Alt+Enter`. Bấm lại để mở đủ panel.
+`Alt+P` thì ẩn hẳn panel (bấm lại để hiện).
 
 **Claude xem ảnh (tuỳ chọn):** khi app có Anthropic API key (Cài đặt → AI), ô **Claude xem ảnh** dưới nút Gợi ý bật
 sẵn. Mỗi lần gợi ý, Claude xem frame theo guideline của project:

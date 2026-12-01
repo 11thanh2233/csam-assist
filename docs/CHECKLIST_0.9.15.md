@@ -31,6 +31,12 @@ Cột: **Làm** = đã code · **Test** = có test tự động · **Lỗi** = l
 | 20 | Nút xoá ví dụ đã học (tab Tự học → Trí nhớ của project): danh sách nhóm label.thuộc tính · camera · số ví dụ (giá trị hay gặp), Xoá từng nhóm hoặc Xoá tất cả, có hỏi lại; chỉ xoá ví dụ theo ngữ cảnh, giữ lần sửa / bài học / quy ước tên file | ✅ | ✅ `test_delete_learned_examples` | — | — |
 | 21 | Rà frame / cả job cũng chép giá trị bạn đã chốt ở frame trước (thuộc tính ít đổi): khác thì đề xuất chép (↻), đo / học muốn đổi giá trị đã chốt thì bỏ đề xuất đó. Chỉ chép giá trị đã nằm trong CVAT, không chép tiếp đề xuất chưa ghi của chính lượt rà | ✅ | ✅ `userscript_3d_logic_check.cjs` (2 kiểm tra `rà:`) | — | — |
 | 22 | OCR biển báo bằng RapidOCR 3.x (Apache-2.0, model PP-OCR đi kèm gói ~32 MB, CPU qua onnxruntime, dùng opencv-python-headless như repo): đọc nhanh cả ảnh cắt, biển to chưa ra chữ mới dò từng dòng; từ khoá (STOP, YIELD, DO NOT ENTER, NO PARKING, ONE WAY, SPEED LIMIT, SCHOOL, CROSSING, ST / AVE...) quyết nhóm biển và thắng màu / hình; chỉ có số = biển tốc độ; đặc trưng học có thêm nhóm theo chữ. Chưa cài được thì bỏ qua bước đọc chữ | ✅ | ✅ `test_sign_text_keywords`, `test_sign_group_read_from_text` | `rapidocr_onnxruntime` (bản cũ) đòi Python < 3.13 và `opencv-python` (đụng bản headless) | Dùng gói `rapidocr` 3.x |
+| 23 | Giao diện: tab Gợi ý ưu tiên duyệt (có đề xuất thì danh sách lên đầu, Gợi ý lại + nút Claude thu nhỏ, Tự vẽ và Tag & thuộc tính vào mục gập ở cuối) | ✅ | ✅ smoke (cả bộ), ảnh `docs/design/captures/after-*.png` | Smoke test treo vì server xem trước chiếm cổng 8799 / 8796 | Server xem trước dùng 8780–8782 |
+| 24 | Dòng đề xuất gọn: visible / occluded và Issue thành nút icon trên hàng đầu; hàng cờ chỉ khi có cờ; lưới thuộc tính 3 cột | ✅ | ✅ smoke | — | — |
+| 25 | Chế độ mini: thu gọn khi frame có đề xuất thì còn header + thanh Ghi + trạng thái | ✅ | ✅ ảnh `after-mini.png` | Tooltip nút thu gọn ghi Alt+P (Alt+P ẩn hẳn panel) | Bỏ phím khỏi tooltip, hướng dẫn ghi rõ |
+| 26 | Bộ icon chung 64 icon: `docs/design/icons.json` → `scripts/icons_build.py` ghi vào panel + bảng điều khiển + `docs/design/icons.html`; bỏ ký tự thay icon (↻ ≈ ✦ ⓘ ✓ !) | ✅ | ✅ `tests/test_design.py` | Hai bộ trùng tên khác hình (`check`); icon `learned` giống `filter` ở cỡ nhỏ | Đổi tên `shieldcheck`; vẽ lại `learned` |
+| 27 | Bỏ vạch màu một bên (ghi chú, hướng dẫn, mục đang chọn, chi tiết cờ, toast, banner); bôi đen / thanh cuộn / checkbox theo màu hệ; bản tối desktop: nút chính đạt 4.8:1 | ✅ | ✅ detector của impeccable (hết side-tab, low-contrast) | Xanh bản tối #2f6bff chỉ đạt 4.49:1 | #2b66f7 |
+| 28 | Tài liệu thiết kế: `docs/design/README.md`, `qol-audit.md`, ảnh trước / sau, trang xem trước `docs/design/preview/` + `scripts/design_preview.py`; DESIGN.md + sidecar cập nhật (luật Review First, icon, mini, bỏ vạch một bên) | ✅ | — | — | — |
 
 ## Giới hạn
 
@@ -50,3 +56,4 @@ Cột: **Làm** = đã code · **Test** = có test tự động · **Lỗi** = l
 - [ ] MediaPipe có ra điểm mốc mặt (kèm con ngươi) trên ảnh hồng ngoại trong xe không.
 - [ ] Quy trình: Gợi ý + sửa 3–5 frame đầu → frame sau có ↻ / ≈ và ít ô "cần xem" hơn.
 - [ ] OCR trên ảnh gốc của job đường; bộ cài Windows có kèm `rapidocr` (CI build).
+- [ ] Giao diện mới trên trang CVAT thật (canvas thật, màn < 1366 px); ảnh hướng dẫn `docs/images/guide/` cần chụp lại.

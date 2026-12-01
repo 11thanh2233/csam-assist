@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- Xem trước bảng điều khiển của app desktop: desktop/ui/control.html thật, ControlApi thật trên máy giả lập
+     (qua scripts/design_preview.py, /ctl). Thêm ?theme=dark để xem bản tối. -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Xem trước bảng điều khiển · Label Assist</title>
+<style>html, body, iframe { margin: 0; width: 100%; height: 100%; border: 0; display: block; }</style>
+</head>
+<body>
+<iframe id="app" src="/desktop/ui/control.html"></iframe>
+<script>
+const frame = document.getElementById('app');
+frame.addEventListener('load', () => {
+  const w = frame.contentWindow;
+  const call = async (method, args) => {
+    const r = await fetch('/ctl', { method: 'POST', body: JSON.stringify({ method, args }) });
+    const out = await r.json();
+    if (out && out.__error) throw new Error(out.__error);
+    return out;
+  };
+  w.pywebview = { api: new Proxy({}, { get: (_, name) => (...args) => call(name, args) }) };
+  const theme = new URLSearchParams(location.search).get('theme');
+  if (theme) w.document.documentElement.dataset.theme = theme;
+  w.dispatchEvent(new w.Event('pywebviewready'));
+});
+</script>
+</body>
+</html>

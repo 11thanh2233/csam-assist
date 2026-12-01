@@ -1,0 +1,147 @@
+<!doctype html>
+<!-- Xem trước panel: trang CVAT giả (khung trang + API giả) chạy đúng userscript thật với backend giả lập.
+     Mở qua scripts/design_preview.py: http://127.0.0.1:8780/tasks/9/jobs/30?job=road (job=road|cabin, lang=vi|en, auto=propose). -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Xem trước panel · Label Assist</title>
+<style>
+  html, body { margin: 0; height: 100%; font: 13px system-ui, sans-serif; background: #2b2f36; }
+  .cvat-top { height: 48px; background: #fff; border-bottom: 1px solid #d9d9d9; display: flex; align-items: center; gap: 18px; padding: 0 16px; color: #333; }
+  .cvat-top b { letter-spacing: .3em; } .cvat-top span { color: #666; }
+  .cvat-work { position: absolute; top: 49px; left: 0; right: 0; bottom: 0; display: flex; }
+  .cvat-tools { width: 44px; background: #fff; border-right: 1px solid #d9d9d9; }
+  .cvat-canvas-container { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; background: #f0f0f0; overflow: hidden; }
+  #cvat_canvas_background { max-width: 100%; max-height: 100%; }
+  .cvat-side { width: 300px; background: #f5f5f5; border-left: 1px solid #d9d9d9; }
+  .cvat-player-frame-selector { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); }
+  .cvat-player-frame-selector input { width: 60px; }
+</style>
+</head>
+<body>
+<div class="cvat-top"><b>CVAT</b><span>Projects</span><span>Tasks</span><span>Jobs</span>
+  <div class="cvat-player-frame-selector"><input value="3"></div></div>
+<div class="cvat-work">
+  <div class="cvat-tools"></div>
+  <div class="cvat-canvas-container"><canvas id="cvat_canvas_background" width="1280" height="720"></canvas></div>
+  <div class="cvat-side"></div>
+</div>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const kind = q.get('job') || 'road';
+  const jobId = Number((location.pathname.match(/jobs\/(\d+)/) || [])[1] || 30);
+  const sel = (name, values, def) => ({ name, input_type: 'select', mutable: true, values, default_value: def || values[0] });
+  const LABELS = {
+    road: [
+      ['car', 'rectangle', '#e5484d', [sel('occluded', ['false', 'true'])]],
+      ['pedestrian', 'rectangle', '#30a46c', []],
+      ['traffic_light', 'rectangle', '#f76b15', [sel('color', ['red', 'yellow', 'green', 'off', 'unknown']), sel('facing', ['front', 'side', 'back'])]],
+      ['traffic_sign', 'rectangle', '#3e63dd', [sel('group', ['prohibitory', 'warning', 'mandatory', 'information', 'regulatory', 'unknown']), sel('facing', ['front', 'side', 'back'])]],
+      ['lane', 'polyline', '#ffc53d', [sel('color', ['white', 'yellow']), sel('style', ['solid', 'dashed'])]],
+      ['drivable', 'polygon', '#46a758', [sel('type', ['direct', 'alternative'])]],
+      ['camera', 'tag', '#8d8d8d', [sel('value', ['front', 'fisheye_front', 'fisheye_left', 'fisheye_right'])]],
+      ['timeofday', 'tag', '#ab4aba', [sel('value', ['day', 'night', 'dusk'])]],
+    ],
+    cabin: [
+      ['person', 'rectangle', '#e5484d', [sel('seat', ['driver', 'passenger', 'rear_left', 'rear_right']), sel('seatbelt', ['unknown', 'worn', 'not_worn'])]],
+      ['hand', 'rectangle', '#f76b15', [sel('whose', ['driver', 'passenger']), sel('side', ['left', 'right']), sel('on_wheel', ['unknown', 'yes', 'no'])]],
+      ['face', 'rectangle', '#3e63dd', [sel('gaze_zone', ['other', 'road', 'left_mirror', 'right_mirror', 'rearview_mirror', 'phone']), sel('eye_left', ['unknown', 'open', 'closed']), sel('eye_right', ['unknown', 'open', 'closed'])]],
+      ['child_seat', 'rectangle', '#ab4aba', [sel('seat', ['driver', 'passenger', 'rear_left', 'rear_right']), sel('occupied', ['unknown', 'occupied', 'empty'])]],
+    ],
+  }[kind].map(([name, type, color, attrs], i) => ({ id: 100 + i, name, type, color, parent_id: null, has_parent: false,
+    attributes: attrs.map((a, k) => Object.assign({ id: 1000 + i * 10 + k }, a)) }));
+
+  // Ảnh frame tổng hợp (không dùng ảnh người thật)
+  const cv = document.getElementById('cvat_canvas_background'), g = cv.getContext('2d');
+  if (kind === 'road') {
+    const sky = g.createLinearGradient(0, 0, 0, 360); sky.addColorStop(0, '#9fb7d3'); sky.addColorStop(1, '#dfe6ee');
+    g.fillStyle = sky; g.fillRect(0, 0, 1280, 360);
+    g.fillStyle = '#6f7a86'; g.fillRect(0, 230, 1280, 140);
+    g.fillStyle = '#4b4f55'; g.beginPath(); g.moveTo(0, 720); g.lineTo(560, 360); g.lineTo(720, 360); g.lineTo(1280, 720); g.fill();
+    g.strokeStyle = '#f1f1f1'; g.lineWidth = 6; g.setLineDash([40, 30]); g.beginPath(); g.moveTo(640, 360); g.lineTo(640, 720); g.stroke();
+    g.setLineDash([]); g.strokeStyle = '#e2c044'; g.beginPath(); g.moveTo(560, 362); g.lineTo(40, 720); g.stroke();
+    [[300, 470, 210, 120, '#8a1c1c'], [760, 420, 150, 90, '#2b3b55'], [600, 395, 70, 45, '#bbbbbb']].forEach(([x, y, w, h, c]) => { g.fillStyle = c; g.fillRect(x, y, w, h); });
+    g.fillStyle = '#d7a400'; g.fillRect(1010, 200, 34, 92); g.fillStyle = '#26d07c'; g.beginPath(); g.arc(1027, 272, 10, 0, 7); g.fill();
+    g.fillStyle = '#1f53c8'; g.fillRect(180, 250, 80, 34); g.fillStyle = '#fff'; g.font = 'bold 16px sans-serif'; g.fillText('ONE WAY', 184, 273);
+  } else {
+    g.fillStyle = '#1b1b1b'; g.fillRect(0, 0, 1280, 720);
+    g.fillStyle = '#3a3a3a'; g.fillRect(140, 120, 520, 600); g.fillStyle = '#5a5a5a'; g.beginPath(); g.ellipse(400, 260, 90, 110, 0, 0, 7); g.fill();
+    g.strokeStyle = '#2c2c2c'; g.lineWidth = 26; g.beginPath(); g.moveTo(300, 340); g.lineTo(560, 640); g.stroke();
+    g.strokeStyle = '#4a4a4a'; g.lineWidth = 22; g.beginPath(); g.ellipse(250, 560, 150, 90, 0, 0, 7); g.stroke();
+    g.fillStyle = '#444'; g.fillRect(820, 300, 300, 380);
+  }
+  const frameBlob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9));
+
+  // CVAT giả: chỉ các API panel gọi
+  const store = { shapes: [], tracks: [], tags: [], nextId: 1 };
+  const realFetch = window.fetch.bind(window);
+  const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/vnd.cvat+json' } });
+  window.fetch = async (url, o = {}) => {
+    const u = new URL(url, location.href);
+    if (!u.pathname.startsWith('/api/')) return realFetch(url, o);
+    const method = o.method || 'GET', body = o.body ? JSON.parse(o.body) : undefined, job = `/api/jobs/${jobId}`;
+    if (u.pathname === job) return json({ id: jobId, task_id: 9, project_id: null, start_frame: 0, stop_frame: 12, mode: 'annotation', dimension: '2d' });
+    if (u.pathname === '/api/labels') return json({ count: LABELS.length, next: null, results: LABELS });
+    if (u.pathname === '/api/tasks/9') return json({ id: 9, name: kind === 'road' ? 'road_elements_demo' : 'cabin_demo', labels: { count: LABELS.length } });
+    if (u.pathname === `${job}/data/meta`) return json({ start_frame: 0, stop_frame: 12, frame_filter: '', deleted_frames: [], included_frames: null,
+      frames: Array.from({ length: 13 }, (_, i) => ({ width: 1280, height: 720, name: `${kind === 'road' ? 'A04' : 'B05'}_${String(i).padStart(5, '0')}_FV.png` })) });
+    if (u.pathname === `${job}/data`) return new Response(frameBlob, { status: 200 });
+    if (u.pathname === `${job}/annotations` && method === 'GET') return json({ version: 1, tags: store.tags, shapes: store.shapes, tracks: store.tracks });
+    if (u.pathname === `${job}/annotations` && method === 'PATCH') {
+      const add = (list) => (list || []).map((s) => Object.assign({}, s, { id: store.nextId++ }));
+      const action = u.searchParams.get('action');
+      if (action === 'create') {
+        const out = { version: 2, shapes: add(body.shapes), tracks: add(body.tracks), tags: add(body.tags) };
+        store.shapes.push(...out.shapes); store.tracks.push(...out.tracks); store.tags.push(...out.tags);
+        return json(out);
+      }
+      return json({ version: 3, shapes: body.shapes || [], tracks: body.tracks || [], tags: body.tags || [] });
+    }
+    return json({ detail: 'not found' }, 404);
+  };
+
+  // Tampermonkey giả: lưu trong localStorage riêng cho trang xem trước
+  const KEY = 'la-preview:';
+  window.GM_getValue = (k, d) => { const v = localStorage.getItem(KEY + k); return v === null ? d : JSON.parse(v); };
+  window.GM_setValue = (k, v) => localStorage.setItem(KEY + k, JSON.stringify(v));
+  window.GM_registerMenuCommand = () => {};
+  window.GM_setClipboard = (t) => navigator.clipboard && navigator.clipboard.writeText(t);
+  window.GM_xmlhttpRequest = (o) => realFetch(o.url, { method: o.method, headers: o.headers, body: o.data })
+    .then(async (r) => o.onload({ status: r.status, responseText: await r.text() })).catch(() => o.onerror && o.onerror());
+  document.cookie = 'csrftoken=preview';
+  const cfg = Object.assign({}, GM_getValue('cfg', {}), { backendUrl: location.origin + '/be', apiKey: 'preview', reloadAfterApply: false,
+    collapsed: false, tourDone: q.get('tour') !== '1', openSecs: {},
+    lang: q.get('lang') || (GM_getValue('cfg', {}).lang) || 'vi' });
+  GM_setValue('cfg', cfg);
+
+  const src = await (await realFetch('/userscript/sam3-cvat-assist.user.js')).text();
+  (0, eval)(src);
+
+  const root = () => document.getElementById('sam3-cvat-assist').shadowRoot;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  if (q.get('tab')) {                                   // tab=1..6: bấm tab thứ N của panel
+    for (let i = 0; i < 100 && !root().querySelector('nav button'); i++) await wait(100);
+    const tabs = root().querySelectorAll('nav button');
+    if (tabs[Number(q.get('tab')) - 1]) tabs[Number(q.get('tab')) - 1].click();
+  }
+  if (q.get('auto') === 'propose') {
+    for (let i = 0; i < 100; i++) {
+      const b = [...root().querySelectorAll('button')].find((x) => x.textContent.includes('Gợi ý nhãn') || x.textContent.includes('Suggest labels'));
+      if (b && !b.disabled) { b.click(); break; }
+      await wait(150);
+    }
+  }
+  if (q.get('mini') === '1') {                          // chế độ mini: bấm nút thu gọn sau khi đã có đề xuất
+    for (let i = 0; i < 40 && !root().querySelector('li.item'); i++) await wait(150);
+    [...root().querySelectorAll('header button.ib')].pop().click();
+  }
+  if (q.get('scroll') === 'end') {                       // cuộn thân panel xuống cuối (xem danh sách đề xuất)
+    for (let i = 0; i < 40 && !root().querySelector('li.item'); i++) await wait(150);
+    const body = root().querySelector('.body');
+    if (body) body.scrollTop = body.scrollHeight;
+  }
+})();
+</script>
+</body>
+</html>

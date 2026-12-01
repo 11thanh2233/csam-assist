@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-01T06:02:03+00:00",
+  "generatedAt": "2026-12-01T06:37:23+00:00",
   "title": "Design System: Label Assist",
   "extensions": {
     "colorMeta": {
@@ -22,16 +22,16 @@
       "review-blue-night": {
         "role": "primary",
         "displayName": "Review Blue Night",
-        "canonical": "#2f6bff",
+        "canonical": "#2b66f7",
         "tonalRamp": [
-          "#101d3c",
-          "#132d6c",
-          "#0f3ba8",
-          "#0348f2",
-          "#3f73f3",
-          "#83a1ec",
-          "#beccee",
-          "#ecf0f8"
+          "#121e3b",
+          "#162e69",
+          "#153ea3",
+          "#0c4ce9",
+          "#4676ec",
+          "#87a3e8",
+          "#c0cded",
+          "#edf0f8"
         ]
       },
       "ink": {
@@ -426,9 +426,9 @@
         "purpose": "Hộp thoại của panel, trên nền phủ rgba(9,14,28,.45)."
       },
       {
-        "name": "selected-inset",
-        "value": "inset 3px 0 0 #2456d6",
-        "purpose": "Vạch trái của đề xuất đang chọn."
+        "name": "selected-ring",
+        "value": "0 0 0 1px #2456d6",
+        "purpose": "Đề xuất đang chọn: cộng viền 1 px cùng màu thành viền xanh 2 px."
       }
     ],
     "motion": [
@@ -439,6 +439,12 @@
       }
     ],
     "breakpoints": [],
+    "icons": {
+      "source": "docs/design/icons.json",
+      "gallery": "docs/design/icons.html",
+      "grid": 24,
+      "stroke": 1.8
+    },
     "themes": {
       "desktop-dark": {
         "bg": "#11161f",
@@ -518,7 +524,7 @@
       "refersTo": "button",
       "description": "Dòng đề xuất trong danh sách duyệt; đang chọn có vạch trái xanh.",
       "html": "<ul class=\"ds-list\"><li class=\"ds-item\"><span class=\"ds-sw\" style=\"background:#e5484d\"></span><b>traffic_light</b> 0.82</li><li class=\"ds-item ds-sel\"><span class=\"ds-sw\" style=\"background:#3e63dd\"></span><b>traffic_sign</b> 0.74</li></ul>",
-      "css": ".ds-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font:13px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1d2433}.ds-item{display:flex;align-items:center;gap:6px;border:1px solid #d9dce1;border-radius:8px;padding:5px 6px;cursor:pointer}.ds-item:hover{border-color:#2456d6;background:#f4f5f7}.ds-sel{border-color:#2456d6;box-shadow:inset 3px 0 0 #2456d6}.ds-sw{width:10px;height:10px;border-radius:2px;flex:none}"
+      "css": ".ds-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font:13px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1d2433}.ds-item{display:flex;align-items:center;gap:6px;border:1px solid #d9dce1;border-radius:8px;padding:5px 6px;cursor:pointer}.ds-item:hover{border-color:#2456d6;background:#f4f5f7}.ds-sel{border-color:#2456d6;background:#f1f5fd;box-shadow:0 0 0 1px #2456d6}.ds-sw{width:10px;height:10px;border-radius:2px;flex:none}"
     },
     {
       "name": "Panel Tabs",
@@ -537,7 +543,9 @@
       "Màu trạng thái luôn đi cặp chữ đậm + nền nhạt cùng tông (chip trạng thái, ghi chú).",
       "Vàng \"cần xem\" là tín hiệu riêng, không dùng cho trang trí.",
       "Phím tắt hiện ngay trên nút (`kbd`), không giấu trong menu.",
-      "Phẳng, viền 1 px; chỉ lớp nổi trên trang khác (panel, hộp thoại) mới có bóng."
+      "Phẳng, viền 1 px; chỉ lớp nổi trên trang khác (panel, hộp thoại) mới có bóng.",
+      "Một bộ icon vẽ chung cho panel và bảng điều khiển (`docs/design/icons.json`); không dùng ký tự thay icon.",
+      "Danh sách duyệt là phần chính: có đề xuất thì nó lên đầu, phần phụ thu vào mục gập."
     ],
     "rules": [
       {
@@ -561,6 +569,11 @@
         "section": "typography"
       },
       {
+        "name": "The Review First Rule",
+        "body": "Khi frame có đề xuất, dòng đề xuất đầu tiên phải thấy được mà không cần cuộn. Thứ gì không phục vụ việc duyệt frame này (vẽ tay, rà nhãn cũ, giải thích) vào mục gập ở cuối.",
+        "section": "layout"
+      },
+      {
         "name": "The Float Only Rule",
         "body": "Chỉ thứ nằm đè lên trang của người khác (panel, hộp thoại) mới có bóng. Mọi thứ bên trong panel phẳng.",
         "section": "elevation"
@@ -572,14 +585,18 @@
       "**Do** đánh dấu mọi giá trị chưa chắc bằng vàng \"cần xem\" (#d9a400 / #fff6dc) và hiện nguồn của giá trị.",
       "**Do** hiện phím tắt trên nút bằng `kbd` (Consolas 11px).",
       "**Do** giữ panel phẳng bên trong; chỉ khung panel và hộp thoại có bóng.",
-      "**Do** để mọi chữ mới đi qua luồng dịch (tiếng Việt chính, tiếng Anh)."
+      "**Do** để mọi chữ mới đi qua luồng dịch (tiếng Việt chính, tiếng Anh).",
+      "**Do** lấy icon từ `docs/design/icons.json`; icon mới thêm vào đó rồi chạy `python scripts/icons_build.py`.",
+      "**Do** giữ dòng đề xuất đầu tiên trong khung nhìn khi frame có đề xuất (The Review First Rule)."
     ],
     "donts": [
       "**Don't** thêm màu nhấn thứ hai hay gradient; panel nằm cạnh canvas đầy màu nhãn, càng ít màu càng dễ duyệt.",
       "**Don't** dùng vàng để trang trí: vàng nghĩa là \"cần xem\".",
       "**Don't** thêm bóng cho thẻ, mục danh sách hay nút bên trong panel.",
       "**Don't** dùng hơn hai độ đậm chữ (400, 600) hay cỡ chữ ngoài thang 11–14 px trong panel.",
-      "**Don't** dùng hộp thoại của trình duyệt (confirm / prompt); dùng hộp thoại của panel."
+      "**Don't** dùng hộp thoại của trình duyệt (confirm / prompt); dùng hộp thoại của panel.",
+      "**Don't** dùng ký tự Unicode hay emoji (↻, ✓, ⓘ, ✦) thay icon.",
+      "**Don't** dùng vạch màu một bên hộp bo góc (border-left, inset shadow); dùng viền đủ 4 cạnh hoặc nền nhạt."
     ]
   }
 }

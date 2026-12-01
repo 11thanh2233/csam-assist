@@ -3,7 +3,7 @@ name: Label Assist
 description: Panel gợi ý nhãn đặt cạnh canvas gán nhãn, và bảng điều khiển của app desktop
 colors:
   review-blue: "#2456d6"
-  review-blue-night: "#2f6bff"
+  review-blue-night: "#2b66f7"
   ink: "#1d2433"
   ink-deep: "#17213a"
   slate-muted: "#5b6475"
@@ -150,6 +150,8 @@ xanh đêm chứa logo và điều hướng, và theo chế độ sáng / tối 
 - Vàng "cần xem" là tín hiệu riêng, không dùng cho trang trí.
 - Phím tắt hiện ngay trên nút (`kbd`), không giấu trong menu.
 - Phẳng, viền 1 px; chỉ lớp nổi trên trang khác (panel, hộp thoại) mới có bóng.
+- Một bộ icon vẽ chung cho panel và bảng điều khiển (`docs/design/icons.json`); không dùng ký tự thay icon.
+- Danh sách duyệt là phần chính: có đề xuất thì nó lên đầu, phần phụ thu vào mục gập.
 
 ## Colors
 
@@ -157,7 +159,7 @@ Bảng màu "giấy trắng + mực xanh than + một bút xanh", cộng bộ m�
 
 ### Primary
 - **Review Blue** (#2456d6): nút chính (Ghi, Gợi ý nhãn cho frame này), tab đang chọn, viền khi rê chuột, vòng focus
-  2 px, viền mục đang chọn trong danh sách đề xuất. Bản tối của desktop dùng **Review Blue Night** (#2f6bff).
+  2 px, viền mục đang chọn trong danh sách đề xuất. Bản tối của desktop dùng **Review Blue Night** (#2b66f7, chữ trắng trên nền này đạt 4.8:1).
 
 ### Neutral
 - **Ink** (#1d2433): chữ chính của panel. Desktop dùng **Ink Deep** (#17213a).
@@ -211,9 +213,18 @@ chữ, không bằng nhiều cỡ chữ.
 ## Layout
 
 Panel nổi cố định ở góc phải trên của trang gán nhãn (mặc định cách trên 72 px, phải 16 px, rộng 380 px, cao tối đa
-`100vh − 96px`), kéo được bằng header, đổi rộng / cao bằng mép trái và mép dưới, thu gọn được. Cấu trúc dọc cố định:
-header 46 px → dải thông tin job → thanh 6 tab có icon → thân cuộn được (padding 12 px, gap 12 px) → thanh nút cố định
-ở đáy → dòng trạng thái. Danh sách thuộc tính dùng lưới tự xếp (cột tối thiểu 140 px).
+`100vh − 96px`, cao theo nội dung), kéo được bằng header, đổi rộng / cao bằng mép trái và mép dưới. Cấu trúc dọc cố
+định: header 46 px → dải thông tin job → thanh 6 tab có icon → thân cuộn được (padding 12 px, gap 12 px) → thanh Ghi cố
+định ở đáy → dòng trạng thái. Danh sách thuộc tính dùng lưới tự xếp (cột tối thiểu 104 px, thường 3 cột).
+
+Tab Gợi ý có hai trạng thái. Chưa có đề xuất: nút lớn **Gợi ý nhãn cho frame này**, ô Claude, công cụ Tự vẽ, ô trống.
+Đã có đề xuất: thanh duyệt nhỏ (**Gợi ý lại** + nút Claude dạng icon) → bộ lọc → danh sách → mục gập *Tự vẽ thêm một
+nhãn* và *Tag & thuộc tính của nhãn đã có*. **Chế độ mini** (nút thu gọn khi frame có đề xuất): chỉ còn header, thanh
+Ghi và trạng thái (~180 px), đề xuất vẫn vẽ trên ảnh.
+
+### Named Rules
+**The Review First Rule.** Khi frame có đề xuất, dòng đề xuất đầu tiên phải thấy được mà không cần cuộn. Thứ gì không
+phục vụ việc duyệt frame này (vẽ tay, rà nhãn cũ, giải thích) vào mục gập ở cuối.
 
 Nhịp khoảng cách 4 / 6 / 8 / 10 / 12 px. Bảng điều khiển desktop: cột trái 236 px, nội dung tối đa 940 px, padding
 trang 28 × 32 px, thẻ cách nhau 16 px.
@@ -226,7 +237,8 @@ chỉ dành cho lớp nổi trên trang khác.
 ### Shadow Vocabulary
 - **Panel float** (`box-shadow: 0 6px 24px rgba(0,0,0,.18)`): panel nằm trên trang gán nhãn.
 - **Dialog** (`box-shadow: 0 12px 40px rgba(0,0,0,.3)`): hộp thoại xác nhận của panel, trên nền phủ `rgba(9,14,28,.45)`.
-- **Selected inset** (`box-shadow: inset 3px 0 0 #2456d6`): vạch trái của đề xuất đang chọn.
+- **Selected ring** (`box-shadow: 0 0 0 1px #2456d6` cộng viền 1 px cùng màu): đề xuất đang chọn (viền xanh 2 px,
+  nền xanh 6%).
 
 ### Named Rules
 **The Float Only Rule.** Chỉ thứ nằm đè lên trang của người khác (panel, hộp thoại) mới có bóng. Mọi thứ bên trong panel
@@ -235,8 +247,8 @@ phẳng.
 ## Shapes
 
 Bo vừa phải, nhất quán: 8 px cho nút, ô nhập, mục danh sách; 10 px cho khối mục thu gọn, ô trống, hộp thoại, chip; 12 px
-cho khung panel và thẻ desktop; 999 px cho pill; 2 px cho ô màu label, 4 px cho `kbd`. Viền luôn 1 px; vạch trái 3 px
-cho ghi chú và mục đang chọn. Ô trống dùng viền đứt.
+cho khung panel và thẻ desktop; 999 px cho pill; 2 px cho ô màu label, 4 px cho `kbd`. Viền
+luôn đủ 4 cạnh, 1 px; không dùng vạch màu một bên hộp. Ô trống dùng viền đứt.
 
 ## Components
 
@@ -247,7 +259,10 @@ Gọn và chắc: viền mảnh, bo nhẹ, phản hồi bằng đổi màu viề
   2 px Review Blue cách 1 px; disabled mờ 50%.
 - **Primary:** nền Review Blue, chữ trắng, đậm 600. Nút lớn (cao 42 px, rộng hết panel, chữ 14 px) cho hành động chính
   của tab, kèm `kbd` phím tắt.
-- **Small:** padding 2 × 6 px, chữ 12 px. **Icon button:** 30 × 30 px, không viền, màu Slate Muted, hover nền Paper Soft.
+- **Small:** padding 2 × 6 px, chữ 12 px. **Icon button:** 30 × 30 px (nhỏ: 24 × 24 px, bo 8 px, icon 15 px), không viền,
+  màu Slate Muted, hover nền Paper Soft; đang bật (`aria-pressed`) chữ Review Blue trên nền xanh 10%. Nút chỉ có icon
+  luôn có `title` và `aria-label`.
+- **Retry:** nút thường có icon + chữ + `kbd` (Gợi ý lại, Rà frame này) khi hành động chính của vùng đã là nút khác.
 - **Desktop:** cùng cách vẽ, cao tối thiểu 34 px (nhỏ 28 px), padding ngang 16 px; có thêm nút "quiet" (không viền) và
   nút link.
 
@@ -258,26 +273,35 @@ Gọn và chắc: viền mảnh, bo nhẹ, phản hồi bằng đổi màu viề
 - **Badge / chip nhỏ:** chữ 11 px, viền Hairline, bo 10 px; bỏ chọn thì mờ 45% và gạch ngang.
 
 ### Cards / Containers
-- **Mục danh sách (đề xuất, track):** viền Hairline, bo 8 px, padding 5 × 6 px; hover / đang chọn viền Review Blue, nền
-  Paper Soft, đang chọn có vạch trái 3 px.
+- **Mục danh sách (đề xuất, track):** viền Hairline, bo 8 px, padding 5 × 6 px; hover viền Review Blue, nền Paper Soft;
+  đang chọn viền xanh 2 px (Selected ring), nền xanh 6%.
 - **Khối thu gọn (section):** viền Hairline, bo 10 px, tiêu đề 600 kèm chú thích phụ và mũi tên xoay 90° (0.15s).
-- **Ghi chú:** nền Paper Soft, vạch trái 3 px Caution Amber.
+- **Ghi chú:** nền Caution Amber Wash, viền 1 px Caution Amber pha 22%, bo 8 px. Thẻ hướng dẫn: nền xanh 7%, viền xanh 30%.
+- **Chi tiết cờ:** nền Needs Gold Wash, bo 8 px, chữ Flag Gold Ink.
 - **Thẻ desktop:** nền Paper, viền Hairline, bo 12 px, padding 18 × 20 px.
 
 ### Inputs / Fields
 - **Style:** nền Paper, viền Hairline 1 px, bo 8 px, padding 4 × 6 px (desktop cao 36 px, padding ngang 10 px).
 - **Focus:** viền ngoài 2 px Review Blue.
-- **Needs review:** ô chọn thuộc tính "cần xem" có viền Needs Gold và nền Needs Gold Wash 12%; nhãn thuộc tính có dấu
-  nguồn ↻ (chép từ frame trước), ≈ (học từ ví dụ), ✦ (Claude).
+- **Needs review:** ô chọn thuộc tính "cần xem" có viền Needs Gold và nền Needs Gold Wash 12%; nhãn thuộc tính có icon
+  nguồn 12 px màu Review Blue: `copyframe` (chép từ frame trước), `learned` (học từ ví dụ), `ai` (Claude); rê chuột xem
+  chi tiết.
 
 ### Navigation
 - **Panel tabs:** lưới 6 cột, mỗi tab icon 18 px trên chữ 11 px màu Slate Muted; tab đang chọn chữ + icon Review Blue.
 - **Desktop sidebar:** nền Night Navy, mục bo 8 px, mục đang chọn nền Night Navy Raised chữ trắng đậm; các bước cài có
-  vòng số 22 px (xong: nền xanh #2f6bff).
+  vòng số 22 px (xong: nền Review Blue Night).
+
+### Icons
+Một bộ 64 icon (`docs/design/icons.json` → `scripts/icons_build.py`, trang tra cứu `docs/design/icons.html`): lưới 24 px,
+nét 1.8 px, đầu / góc bo tròn, không tô, màu theo chữ (`currentColor`). Cỡ 18 px trong tab và nút lớn, 15 px trong nút
+nhỏ, 12 px cạnh chữ (dấu nguồn, cờ, tag).
 
 ### Proposal list (signature)
-Danh sách đề xuất là trung tâm của bàn duyệt: mỗi dòng có ô màu label 10 px, checkbox ghi / không ghi, tên + điểm, chip
-cờ, và lưới ô chọn thuộc tính ngay trong dòng. Mục đang chọn khớp với khung đang sáng trên canvas.
+Danh sách đề xuất là trung tâm của bàn duyệt. Mỗi dòng: hàng đầu có checkbox ghi / không ghi, ô màu label 10 px, ô chọn
+label, kiểu · điểm, nút icon mắt (visible / occluded) và nút icon Issue khi có cờ; dưới là lưới ô chọn thuộc tính; hàng
+chip cờ chỉ khi có cờ. Mục đang chọn khớp với khung đang sáng trên canvas. Phía trên danh sách: số đề xuất, Chọn hết,
+Bỏ mục có cờ, icon bàn phím (tooltip phím tắt duyệt).
 
 ## Do's and Don'ts
 
@@ -288,6 +312,8 @@ cờ, và lưới ô chọn thuộc tính ngay trong dòng. Mục đang chọn k
 - **Do** hiện phím tắt trên nút bằng `kbd` (Consolas 11px).
 - **Do** giữ panel phẳng bên trong; chỉ khung panel và hộp thoại có bóng.
 - **Do** để mọi chữ mới đi qua luồng dịch (tiếng Việt chính, tiếng Anh).
+- **Do** lấy icon từ `docs/design/icons.json`; icon mới thêm vào đó rồi chạy `python scripts/icons_build.py`.
+- **Do** giữ dòng đề xuất đầu tiên trong khung nhìn khi frame có đề xuất (The Review First Rule).
 
 ### Don't:
 - **Don't** thêm màu nhấn thứ hai hay gradient; panel nằm cạnh canvas đầy màu nhãn, càng ít màu càng dễ duyệt.
@@ -295,3 +321,5 @@ cờ, và lưới ô chọn thuộc tính ngay trong dòng. Mục đang chọn k
 - **Don't** thêm bóng cho thẻ, mục danh sách hay nút bên trong panel.
 - **Don't** dùng hơn hai độ đậm chữ (400, 600) hay cỡ chữ ngoài thang 11–14 px trong panel.
 - **Don't** dùng hộp thoại của trình duyệt (confirm / prompt); dùng hộp thoại của panel.
+- **Don't** dùng ký tự Unicode hay emoji (↻, ✓, ⓘ, ✦) thay icon.
+- **Don't** dùng vạch màu một bên hộp bo góc (border-left, inset shadow); dùng viền đủ 4 cạnh hoặc nền nhạt.
