@@ -937,6 +937,8 @@ sam3-cvat-assist/
 
 SAM 3 do Meta phát hành với giấy phép riêng; đọc giấy phép tại repo của SAM3 trước khi dùng cho mục
 đích ngoài học tập.
+Đọc chữ trên biển báo dùng [RapidOCR](https://github.com/RapidAI/RapidOCR) (Apache-2.0) với model PP-OCR
+(PaddleOCR, Apache-2.0) đi kèm gói; chạy trên máy, không gửi ảnh đi đâu.
 
 ## 14. Chính sách ký số (Code signing policy)
 

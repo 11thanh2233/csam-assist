@@ -887,11 +887,13 @@ def attributes_review(req: AttrReviewReq) -> dict:
     for p, before in zip(props, old_attrs):
         names = {norm(a["name"]): a["name"] for a in by_id[p["label_id"]].get("label_attributes") or []}
         diff = [{"name": names.get(k, k), "old": before.get(k), "new": v, "unsure": names.get(k, k) in (p.get("review_attributes") or []),
-                 "source": (p.get("llm_attributes") or {}).get(names.get(k, k)) and "Claude" or (p.get("attr_source") or {}).get(k)}
+                 "source": (p.get("llm_attributes") or {}).get(names.get(k, k)) and "Claude" or (p.get("attr_source") or {}).get(k),
+                 "how": "llm" if (p.get("llm_attributes") or {}).get(names.get(k, k)) else (p.get("attr_how") or {}).get(k)}
                 for k, v in p["attributes"].items() if before.get(k) != v]
         if diff:
             changes.append({"id": p["id"], "label_id": p["label_id"], "label_name": p["label_name"], "bbox": p["bbox"], "attrs": diff,
                             "feat": p.get("attr_feat") or {}})
+    kinds = {str(p["id"]): {"kind": p.get("attr_kind") or {}, "feat": p.get("attr_feat") or {}, "bbox": p["bbox"]} for p in props}
     have = {t.get("label_id"): t for t in req.tags}
     tag_out = []
     for t in tags:
@@ -902,7 +904,8 @@ def attributes_review(req: AttrReviewReq) -> dict:
         if diff or t["label_id"] not in have:
             tag_out.append({"label_id": t["label_id"], "label_name": t["label_name"], "id": (have.get(t["label_id"]) or {}).get("id"),
                             "attrs": diff, "values": t["attributes"], "review": t.get("review") or [], "notes": t.get("notes") or {}})
-    return {"changes": changes, "tags": tag_out, "checked": len(props), "warnings": warnings, "llm": llm, "camera_key": cam}
+    return {"changes": changes, "tags": tag_out, "checked": len(props), "warnings": warnings, "llm": llm, "camera_key": cam,
+            "kinds": kinds}
 
 
 def propose_mixed(req: ProposeReq, profile: dict, cfgs: list[dict], image: np.ndarray, state: Any) -> dict:
@@ -1047,6 +1050,13 @@ def memory_distill(profile_id: str) -> dict:
 def memory_add_lesson(profile_id: str, req: LessonReq) -> dict:
     """Bạn tự viết một luật cho project (Claude đọc luật này ở mọi lần xem ảnh sau)."""
     return {"lessons": rt.memory.add_lessons(profile_id, [req.text], source="you")}
+
+
+@app.delete("/memory/{profile_id}/examples", dependencies=[Depends(require_key)])
+def memory_delete_examples(profile_id: str, key: Optional[str] = None) -> dict:
+    """0.9.15: xoá ví dụ tool đã học theo ngữ cảnh (một nhóm label|thuộc tính|camera, hoặc tất cả)."""
+    gone = rt.memory.delete_examples(profile_id, key)
+    return {"deleted": gone, "summary": rt.memory.summary(profile_id)}
 
 
 @app.delete("/memory/{profile_id}/lessons/{lesson_id}", dependencies=[Depends(require_key)])

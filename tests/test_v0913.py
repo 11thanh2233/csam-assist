@@ -66,7 +66,7 @@ def test_attributes_review_suggests_changes_only(client, monkeypatch):
     assert out["checked"] == 2
     got = [{k: v for k, v in c.items() if k != "feat"} for c in out["changes"]]      # 0.9.15: kèm đặc trưng để tool học
     assert got == [{"id": 71, "label_id": 2, "label_name": "face", "bbox": [100, 100, 300, 300],
-                    "attrs": [{"name": "glasses", "old": "none", "new": "sunglasses", "unsure": False, "source": "Claude"}]}], \
+                    "attrs": [{"name": "glasses", "old": "none", "new": "sunglasses", "unsure": False, "source": "Claude", "how": "llm"}]}], \
         "chỉ trả thuộc tính đổi giá trị; keep=false bị bỏ qua (nhãn đã có thì không xoá)"
     assert out["tags"][0]["id"] == 9 and out["tags"][0]["attrs"] == [{"name": "value", "old": "front", "new": "fisheye_left"}]
 

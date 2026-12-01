@@ -222,6 +222,17 @@ class ProjectMemory:
             self._save(profile_id, data)
             return data["lessons"]
 
+    def delete_examples(self, profile_id: str, key: Optional[str] = None) -> int:
+        """0.9.15: xoá ví dụ theo ngữ cảnh của một nhóm (label|thuộc tính|camera), hoặc tất cả khi key = None.
+        Trả số ví dụ đã xoá. Thống kê giá trị, quy ước tên file, các lần sửa và bài học giữ nguyên."""
+        with self.lock:
+            data = self.load(profile_id)
+            ex = data.get("examples", {})
+            keys = [key] if key else list(ex)
+            gone = sum(len(ex.pop(k, [])) for k in keys)
+            self._save(profile_id, data)
+            return gone
+
     def summary(self, profile_id: str) -> dict:
         data = self.load(profile_id)
         rules = []
@@ -235,7 +246,11 @@ class ProjectMemory:
         return {"corrections": len(data["corrections"]), "since_lesson": data.get("since_lesson", 0),
                 "lessons": data["lessons"], "file_rules": sorted(rules, key=lambda r: -r["count"])[:30],
                 "suggest_lessons": data.get("since_lesson", 0) >= LESSON_EVERY,
-                "context_examples": sum(len(v) for v in data.get("examples", {}).values())}
+                "context_examples": sum(len(v) for v in data.get("examples", {}).values()),
+                "example_groups": sorted(({"key": k, "label": k.split("|")[0], "attr": k.split("|")[1],
+                                           "camera": k.split("|", 2)[2] if k.count("|") >= 2 else "", "count": len(v),
+                                           "values": dict(Counter(x[1] for x in v).most_common(4))}
+                                          for k, v in data.get("examples", {}).items() if v), key=lambda g: -g["count"])}
 
     # ------------------------------------------------- cuboid 3D (0.9.6) ---
     def record_lidar(self, profile_id: str, dropped: list[dict], kept: list[dict]) -> dict:

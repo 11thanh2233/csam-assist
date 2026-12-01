@@ -28,15 +28,18 @@ Cột: **Làm** = đã code · **Test** = có test tự động · **Lỗi** = l
 | 17 | Chép từ frame trước (panel, lúc hiện đề xuất, đọc annotation mới nhất nên cả kết quả chạy sẵn cũng được chép): ghép cùng label, IoU ≥ 0.5, trong 5 frame trước; chỉ chép thuộc tính ít đổi (ghế, tay của ai, nhóm / hướng biển, hướng đèn, occupied, kính, dây an toàn, thuộc tính khác), không chép màu đèn / mắt / hướng nhìn / tay trên vô lăng | ✅ | ✅ `userscript_3d_logic_check.cjs` (8 kiểm tra `copy:`) | — | — |
 | 18 | Chặn chép / học theo lỗi: giá trị bạn chưa xem (mặc định của task; mục "cần xem" bạn để nguyên khi Ghi) được ghi nhớ theo id nhãn và không được chép, không được học. Nhãn bạn tự làm: bỏ giá trị bằng mặc định của task | ✅ | ✅ `copy: mục cần xem...`, `copy: không chép giá trị mặc định...`, `test_learns_from_confirmed_examples_per_camera` | — | — |
 | 19 | Hiện nguồn từng giá trị trên panel: ↻ chép từ frame N, ≈ học từ N ví dụ, ✦ Claude; rê chuột xem chi tiết. Mã nguồn tách khỏi chữ (bản tiếng Anh vẫn hiện đúng dấu) | ✅ | ✅ smoke + kiểm tra `attr_how` | Dấu ↻ / ≈ dựa vào chữ tiếng Việt, mất khi backend dịch sang tiếng Anh | Thêm mã `attr_how` |
+| 20 | Nút xoá ví dụ đã học (tab Tự học → Trí nhớ của project): danh sách nhóm label.thuộc tính · camera · số ví dụ (giá trị hay gặp), Xoá từng nhóm hoặc Xoá tất cả, có hỏi lại; chỉ xoá ví dụ theo ngữ cảnh, giữ lần sửa / bài học / quy ước tên file | ✅ | ✅ `test_delete_learned_examples` | — | — |
+| 21 | Rà frame / cả job cũng chép giá trị bạn đã chốt ở frame trước (thuộc tính ít đổi): khác thì đề xuất chép (↻), đo / học muốn đổi giá trị đã chốt thì bỏ đề xuất đó. Chỉ chép giá trị đã nằm trong CVAT, không chép tiếp đề xuất chưa ghi của chính lượt rà | ✅ | ✅ `userscript_3d_logic_check.cjs` (2 kiểm tra `rà:`) | — | — |
+| 22 | OCR biển báo bằng RapidOCR 3.x (Apache-2.0, model PP-OCR đi kèm gói ~32 MB, CPU qua onnxruntime, dùng opencv-python-headless như repo): đọc nhanh cả ảnh cắt, biển to chưa ra chữ mới dò từng dòng; từ khoá (STOP, YIELD, DO NOT ENTER, NO PARKING, ONE WAY, SPEED LIMIT, SCHOOL, CROSSING, ST / AVE...) quyết nhóm biển và thắng màu / hình; chỉ có số = biển tốc độ; đặc trưng học có thêm nhóm theo chữ. Chưa cài được thì bỏ qua bước đọc chữ | ✅ | ✅ `test_sign_text_keywords`, `test_sign_group_read_from_text` | `rapidocr_onnxruntime` (bản cũ) đòi Python < 3.13 và `opencv-python` (đụng bản headless) | Dùng gói `rapidocr` 3.x |
 
 ## Giới hạn
 
-- Biển báo: chưa đọc chữ (OCR). Phần học theo màu / hình / tỉ lệ của biển đã có; OCR cần thêm thư viện + model mới
-  (chưa có trong máy và trong dependency), chờ bạn quyết.
+- OCR: đọc tốt chữ in rõ (thử trên ảnh tự vẽ: ONE WAY, STOP, biển 52×24 px). Ảnh cắt từ ảnh chụp màn hình 113–116
+  (biển ~38×14 px sau khi thu nhỏ) không đọc được; chưa thử trên ảnh gốc. Chữ tiếng Việt có dấu đọc kém (model chủ yếu
+  cho tiếng Anh / Trung); từ khoá so theo chữ đã bỏ dấu. Bộ cài nặng thêm khoảng 35 MB.
 - Hướng nhìn: luật mặc định giả định camera đặt trước mặt tài xế, xe lái bên trái. Xe / camera khác cần vài frame bạn
   chốt để tool học. Kính phản sáng dưới hồng ngoại có thể làm sai vị trí con ngươi.
-- Ví dụ đã học chưa xoá được trên giao diện; ví dụ mới (400 gần nhất mỗi nhóm) dần thay ví dụ cũ.
-- Chép từ frame trước chạy khi bấm Gợi ý ở panel; "Rà frame / cả job" chỉ dùng đo ảnh + điều đã học.
+- Mỗi nhóm giữ 400 ví dụ mới nhất.
 - `whose` cần nhãn người có hộp chứa bàn tay; không có thì để bạn chọn.
 - Mục 4–5 (prompt Claude) chỉ có tác dụng khi bật Claude.
 
@@ -46,3 +49,4 @@ Cột: **Làm** = đã code · **Test** = có test tự động · **Lỗi** = l
 - [ ] SAM3 thật có tìm được "seat belt", "steering wheel", "baby" trên ảnh hồng ngoại không.
 - [ ] MediaPipe có ra điểm mốc mặt (kèm con ngươi) trên ảnh hồng ngoại trong xe không.
 - [ ] Quy trình: Gợi ý + sửa 3–5 frame đầu → frame sau có ↻ / ≈ và ít ô "cần xem" hơn.
+- [ ] OCR trên ảnh gốc của job đường; bộ cài Windows có kèm `rapidocr` (CI build).

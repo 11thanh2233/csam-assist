@@ -228,6 +228,17 @@ check('shape: bỏ cuboid trùng (cùng label, < 1 m)', dedup.dup === 1 && dedup
   check('copy: không chép thuộc tính đổi liên tục (hướng nhìn)', p1.attributes['gaze zone'] === undefined && p2.attributes['gaze zone'] === undefined);
   check('copy: vật mới (không ghép được) giữ nguyên', Object.keys(p3.attributes).length === 0);
   check('copy: đếm đúng', r && r.n === 2 && r.frame === 4, r);
+  // Rà frame: giá trị đã chốt ở frame trước thắng giá trị đo / học
+  vm.runInContext(sourceOf('reviewCopy'), c2, { filename: 'reviewCopy' });
+  const shapes6 = [{ id: 70, label_id: 1, points: [100, 100, 200, 300], attributes: { seat: 'rear_right' } },
+    { id: 71, label_id: 1, points: [400, 100, 500, 300], attributes: { seat: 'driver', occupied: 'unknown' } }];
+  const res6 = { kinds: { 70: { kind: kinds, bbox: [100, 100, 200, 300] }, 71: { kind: kinds, bbox: [400, 100, 500, 300] } },
+    changes: [{ id: 70, label_id: 1, label_name: 'child_seat', attrs: [{ name: 'seat', old: 'rear_right', new: 'passenger', how: 'measured' }] }] };
+  const ch6 = c2.reviewCopy(res6, shapes6, ann, 6);
+  check('rà: đo ảnh muốn đổi giá trị bạn đã chốt ở frame trước -> bỏ đề xuất', !ch6.some((c) => c.id === 70), ch6);
+  const c71 = ch6.find((c) => c.id === 71);
+  check('rà: chép giá trị đã chốt (occupied) sang nhãn cùng vật', c71 && c71.attrs.length === 1 && c71.attrs[0].name === 'occupied'
+    && c71.attrs[0].new === 'empty' && c71.attrs[0].how === 'copied', ch6);
   check('copy: quá 5 frame thì thôi', c2.propagateAttrs([{ label_id: 1, bbox: [100, 100, 200, 300], attr_kind: kinds, attributes: {} }], ann, 10) === null);
 }
 

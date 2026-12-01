@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
+import pytest
 
 import backend.attr_measure as M
 from backend.engines.base import Instance
@@ -246,3 +247,38 @@ def test_few_examples_only_suggest_and_physics_wins():
     assert got["attr_source"]["seat"].startswith("gợi ý từ 1/1")
     bad = lambda label, attr, f: ("driver", 5, 5)
     assert "seat" not in _run(img, CHILD, [100, 20, 200, 60], learned=bad)["attributes"], "ghế trẻ em không thể là ghế lái"
+
+
+# -------------------------------- 0.9.15 (3): đọc chữ trên biển, xoá ví dụ đã học ---
+def test_sign_text_keywords():
+    assert M.text_groups("STOP") == (["priority", "prohibitory", "regulatory"], True, "STOP")
+    assert M.text_groups("ONE WAY")[0][0] == "regulatory" and M.text_groups("SCHOOL ZONE")[0] == ["warning"]
+    assert M.text_groups("NO PARKING")[0][0] == "prohibitory" and M.text_groups("W 23 ST")[0] == ["information"]
+    assert M.text_groups("25")[0][0] == "regulatory", "chỉ có số: biển tốc độ"
+    assert M.text_groups("CAMERA")[0] == [], "từ ngắn (CAM, ST) phải khớp nguyên từ"
+
+
+def test_sign_group_read_from_text():
+    pytest.importorskip("rapidocr")
+    img = np.full((200, 400, 3), 120, np.uint8)
+    img[40:100, 20:180] = 255
+    cv2.putText(img, "ONE WAY", (28, 82), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 0), 2)
+    cfg = {"label_id": 2, "name": "traffic_sign", "label_attributes": [
+        {"name": "group", "values": ["prohibitory", "warning", "regulatory", "information", "unknown"]}]}
+    got = _run(img, cfg, [20, 40, 180, 100])
+    assert got["attributes"]["group"] == "regulatory" and "group" not in got.get("review_attributes", [])
+    assert len(got["attr_feat"]["group"]) == 15
+
+
+def test_delete_learned_examples(tmp_path):
+    from backend.memory import ProjectMemory
+
+    mem = ProjectMemory(tmp_path)
+    for attr in ("seat", "seat", "gaze_zone"):
+        mem.record("p", [{"label": "person", "kind": "object", "final": {attr: "driver" if attr == "seat" else "road"},
+                          "feat": {attr: [0.1, 0.2]}, "cam": "300x200"}])
+    groups = mem.summary("p")["example_groups"]
+    assert [(g["attr"], g["count"]) for g in groups] == [("seat", 2), ("gaze zone", 1)] and groups[0]["camera"] == "300x200"
+    assert mem.delete_examples("p", groups[0]["key"]) == 2 and mem.summary("p")["context_examples"] == 1
+    assert mem.delete_examples("p") == 1 and mem.summary("p")["example_groups"] == []
+    assert mem.summary("p")["corrections"] == 0, "chỉ xoá ví dụ theo ngữ cảnh"

@@ -175,8 +175,103 @@ def _shape(mask: np.ndarray) -> str:
     return "octagon" if verts >= 7 and fill > 0.8 else "circle"
 
 
+# ------------------------------------------------------- đọc chữ trên biển (OCR) ---
+# RapidOCR (Apache-2.0, model PP-OCR đi kèm gói, chạy onnxruntime trên CPU). Không cài được thì tool bỏ qua bước đọc chữ.
+_OCR: dict = {}
+SIGN_WORDS = [      # (từ khoá trong chữ đọc được, các nhóm theo thứ tự ưu tiên, chắc chắn?)
+    (("STOP",), ["priority", "prohibitory", "regulatory"], True),
+    (("YIELD", "GIVE WAY"), ["priority", "warning", "regulatory"], True),
+    (("DO NOT ENTER", "WRONG WAY", "NO ENTRY"), ["prohibitory", "regulatory"], True),
+    (("NO PARKING", "NO STOPPING", "NO STANDING", "NO TURN", "NO LEFT", "NO RIGHT", "NO U", "NO TRUCK", "CAM"),
+     ["prohibitory", "regulatory"], True),
+    (("ONE WAY", "SPEED LIMIT", "LIMIT", "ONLY", "KEEP RIGHT", "KEEP LEFT", "MAXIMUM", "TOW", "PARKING", "MPH", "KM/H"),
+     ["regulatory", "mandatory", "information"], True),
+    (("SCHOOL", "CROSSING", "XING", "SLOW", "CURVE", "MERGE", "ROAD WORK", "DETOUR", "WORK", "CAUTION", "DANGER",
+      "PED", "END", "AHEAD", "CHU Y", "NGUY HIEM"), ["warning"], True),
+    (("EXIT", " ST", " AVE", " RD", " BLVD", " PL", "STREET", "AVENUE", "ROAD", "HOSPITAL", "PARK"), ["information"], False),
+]
+
+
+def _ocr_engine():
+    if "engine" not in _OCR:
+        try:
+            import logging
+
+            from rapidocr import RapidOCR
+
+            logging.getLogger("RapidOCR").setLevel(logging.ERROR)
+            _OCR["engine"] = RapidOCR()
+            logging.getLogger("RapidOCR").setLevel(logging.ERROR)     # RapidOCR tự đặt lại mức log khi khởi tạo
+        except Exception:  # noqa: BLE001 - chưa cài / không nạp được: bỏ qua bước đọc chữ
+            _OCR["engine"] = None
+    return _OCR["engine"]
+
+
+def read_text(crop: np.ndarray) -> tuple[str, float]:
+    """(chữ in hoa, độ tin cậy) đọc được trên ảnh cắt của biển; ('', 0) nếu không đọc được / không có OCR.
+    Đọc nhanh cả ảnh cắt trước; biển to mà chưa ra chữ thì mới dò từng dòng."""
+    eng = _ocr_engine()
+    if eng is None or crop.size == 0 or min(crop.shape[:2]) < 10:
+        return "", 0.0
+    import hashlib
+
+    key = hashlib.sha1(np.ascontiguousarray(crop).tobytes()).hexdigest() + str(crop.shape)
+    if key in _OCR:
+        return _OCR[key]
+    if len(_OCR) > 512:
+        for k in [k for k in _OCR if k != "engine"][:256]:
+            del _OCR[k]
+    _OCR[key] = _read(eng, crop)
+    return _OCR[key]
+
+
+def _read(eng, crop: np.ndarray) -> tuple[str, float]:
+    img = np.ascontiguousarray(crop.astype(np.uint8))
+    scale = 64 / img.shape[0] if img.shape[0] < 64 else 1.0
+    if scale > 1:
+        img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    try:
+        r = eng(img, use_det=False, use_cls=False, use_rec=True)
+        text, score = " ".join(r.txts or []), float(np.mean(r.scores)) if r.scores else 0.0
+        if score < 0.6 and min(crop.shape[:2]) >= 40:
+            r = eng(img)
+            if r.txts:
+                text, score = " ".join(r.txts), float(np.mean(r.scores))
+    except Exception:  # noqa: BLE001
+        return "", 0.0
+    from .profiles import _ascii
+
+    text = _ascii(text).upper().strip()
+    return (text, score) if score >= 0.6 and sum(c.isalnum() for c in text) >= 2 else ("", 0.0)
+
+
+def text_groups(text: str) -> tuple[list[str], bool, str]:
+    """(nhóm biển theo chữ, chắc chắn?, từ khoá khớp). Chỉ có số (vd '25', '40'): biển giới hạn tốc độ."""
+    padded = f" {text} "
+    for words, groups, sure in SIGN_WORDS:
+        for w in words:
+            if w.strip() and (f" {w.strip()} " in padded if len(w.strip()) <= 3 else w.strip() in padded):
+                return groups, sure, w.strip()
+    if text.replace(" ", "").isdigit():
+        return ["regulatory", "prohibitory"], False, text
+    return [], False, ""
+
+
 def sign_state(image: np.ndarray, box: list[float]) -> tuple[Optional[str], list[str], str]:
-    """(facing, các nhóm theo thứ tự ưu tiên, ghi chú)."""
+    """(facing, các nhóm theo thứ tự ưu tiên, ghi chú). Chữ đọc được trên biển (OCR) thắng màu / hình."""
+    got = _sign_by_color(image, box)
+    if got[0] != "front":
+        return got
+    x1, y1, x2, y2 = [int(round(v)) for v in box]
+    text, score = read_text(image[max(0, y1):max(0, y2), max(0, x1):max(0, x2)])
+    groups, _, word = text_groups(text) if text else ([], False, "")
+    if groups:
+        return "front", groups, f"đọc được chữ '{text[:30]}'"
+    return got
+
+
+def _sign_by_color(image: np.ndarray, box: list[float]) -> tuple[Optional[str], list[str], str]:
+    """(facing, các nhóm theo thứ tự ưu tiên, ghi chú) theo màu + hình."""
     x1, y1, x2, y2 = [int(round(v)) for v in box]
     crop = image[max(0, y1):max(0, y2), max(0, x1):max(0, x2)]
     if crop.size == 0 or min(crop.shape[:2]) < 5:
@@ -493,8 +588,11 @@ def _sign_feat(image: np.ndarray, box: list[float]) -> Optional[list[float]]:
     vivid = (hsv[..., 1] >= 90) & (hsv[..., 2] >= 60)
     shape = _shape(vivid) if vivid.mean() >= 0.04 else "rect"
     hh, ww = crop.shape[:2]
+    text, _ = read_text(crop)
+    groups = text_groups(text)[0] if text else []
     return [c["red"], c["yellow"], c["green"], c["blue"], c["white"], min(1.0, ww / max(1, hh) / 3)] + \
-        [1.0 if shape == s else 0.0 for s in ("circle", "triangle", "rect", "octagon")]
+        [1.0 if shape == s else 0.0 for s in ("circle", "triangle", "rect", "octagon")] + \
+        [1.0 if groups[:1] == [g] else 0.0 for g in ("priority", "prohibitory", "regulatory", "warning", "information")]
 
 
 # ------------------------------------------------------------------ chạy ---
@@ -561,6 +659,8 @@ def measure(proposals: list[dict], image: np.ndarray, cfgs: list[dict], engine=N
                         unsure = facing != "front"
                     elif facing == "front":
                         value = next((v for g in groups for v in [pick(values, *SIGN_GROUPS[g])] if v), None)
+                        if note.startswith("đọc được chữ"):
+                            unsure = not text_groups(note.split("'")[1])[1]
                     else:
                         value = pick(values, "unknown", "other")
                         note = note or "không thấy mặt biển"
