@@ -102,3 +102,58 @@ def test_env_var_names_kept():
     for p in ("backend/app.py", "backend/engines/__init__.py", "backend/lidar_assist.py", "backend/i18n/en.json"):
         text = (root / p).read_text(encoding="utf-8")
         assert "model_API_KEY" not in text and "model_ENGINE" not in text and "model_IDLE" not in text, p
+
+
+# ------------------------------------------- 0.9.15: phản hồi ảnh 113-123 ---
+def _housing(lamp=None):
+    """Cụm đèn NYC: vỏ sơn vàng dưới nắng; lamp = màu RGB của bóng đang sáng (lõi gần trắng, quầng màu)."""
+    import cv2
+
+    img = np.zeros((120, 80, 3), np.uint8)
+    img[10:110, 20:60] = (220, 180, 30)
+    if lamp:
+        cv2.circle(img, (40, 85), 9, lamp, -1)
+        cv2.circle(img, (40, 85), 4, (255, 255, 255), -1)
+    return img
+
+
+def test_light_color_ignores_yellow_housing():
+    from backend import pipeline as P
+
+    assert P.light_color(_housing((40, 230, 90)), [20, 10, 60, 110]) == "green"
+    assert P.light_color(_housing((255, 40, 30)), [20, 10, 60, 110]) == "red"
+    assert P.light_color(_housing(), [20, 10, 60, 110]) == "none", "chỉ thấy vỏ (nhìn nghiêng): không phải đèn vàng"
+
+
+def test_side_light_color_unknown_not_off():
+    from backend import pipeline as P
+
+    cfgs = [{"label_id": 5, "attr_rules": {"color": "light_color"},
+             "label_attributes": [{"name": "color", "values": ["red", "yellow", "green", "off", "unknown"]}]}]
+    props = [{"label_id": 5, "bbox": [20, 10, 60, 110], "attributes": {}}]
+    P.apply_attr_rules(props, _housing(), cfgs)
+    assert props[0]["attributes"]["color"] == "unknown" and "color" in props[0]["review_attributes"]
+
+
+def test_fisheye_camera_from_filename():
+    from backend import tags
+
+    img = np.full((120, 160, 3), 128, np.uint8)
+    cfg = {"label_id": 1, "name": "camera", "tag_rules": {"value": "camera"},
+           "label_attributes": [{"name": "value", "values": ["front", "fisheye_front", "fisheye_rear", "fisheye_left", "fisheye_right"]}]}
+    for name, want in (("B06_04068_MVL.png", "fisheye_left"), ("B07_01216_MVR.png", "fisheye_right"),
+                       ("B02_03177_FV.png", "fisheye_front"), ("B01_00001_RV.png", "fisheye_rear")):
+        got = tags.suggest(img, [cfg], filename=name)[0]
+        assert got["attributes"]["value"] == want, (name, got)
+    assert "value" in tags.suggest(img, [cfg], filename="A04_b7a8e795.jpg")[0]["review"]
+
+
+def test_claude_prompt_limits_unknown_and_has_cabin_rules():
+    from backend import judge as J
+
+    assert "'unknown' (or 'other') is ONLY" in J.SYSTEM
+    cfgs = [{"label_id": i, "name": n, "enabled": True, "supported": True, "shape": "rectangle", "label_attributes": []}
+            for i, n in enumerate(["person", "hand", "child_seat", "traffic_light"], 1)]
+    props = [{"label_id": 1, "label_name": "person", "type": "rectangle", "bbox": [10, 10, 60, 60], "flags": [], "attributes": {}}]
+    text, _, _ = J.build_request(np.zeros((100, 100, 3), np.uint8), props, cfgs, {"labels": []}, [], [], {}, "", None)
+    assert "IN-CABIN CONVENTIONS" in text and "Seatbelt" in text and "not off" in text

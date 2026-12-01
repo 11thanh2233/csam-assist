@@ -2524,6 +2524,7 @@
 "tuỳ chọn cho job 3D: chọn file .onnx có sẵn ở trang Thành phần": "optional for 3D jobs: choose an existing .onnx file on the Components page",
 "tuỳ chọn, chưa chọn file": "optional, no file chosen",
 "tên": "name",
+"tên file có '{0}'": "file name has '{0}'",
 "tên label": "label name",
 "tên thuộc tính": "attribute name",
 "tên điểm{0}": "point names{0}",

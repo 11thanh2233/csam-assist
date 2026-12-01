@@ -163,6 +163,11 @@ SYSTEM = (
     "- keep=false when the guideline says not to annotate it (a person in a photo/poster/screen/mirror, too small, too little "
     "visible) or the proposal is the wrong object.\n"
     "- Only use attribute values from the allowed list. If unsure, still give your best value with low confidence.\n"
+    "- 'unknown' (or 'other') is ONLY for an attribute that cannot be seen at all: hidden, out of frame, too dark or too "
+    "small. If the image shows it, give the concrete value even when it is a bit blurry or infrared; never use unknown "
+    "just because you are not fully sure (lower the confidence instead).\n"
+    "- Never copy a value from 'tool attributes' or the list's first value without checking the image: those can be "
+    "defaults the tool did not measure.\n"
     "- missing: objects of the task's labels that the tool did not propose, box in 0-1000 coordinates of image 1.\n"
     "- Write any free text (why) in Vietnamese.\n"
     "Return only JSON in the requested format."
@@ -236,7 +241,7 @@ def build_request(image: np.ndarray, proposals: list[dict], cfgs: list[dict], pr
     if profile.get("guide_notes"):
         lines += ["", "GUIDELINE NOTES:", profile["guide_notes"][:6000]]
     road = " ".join(norm(c["name"]) for c in cfgs if c.get("enabled"))
-    if re.search(r"lane|drivable|curb|crosswalk|traffic sign|sign", road):
+    if re.search(r"lane|drivable|curb|crosswalk|traffic sign|sign|traffic light", road):
         lines += ["", "ROAD-SCENE CONVENTIONS (the guideline above wins when it says otherwise):",
                   "- Drivable 'direct' = the lane the ego car is driving in (the road area that contains the bottom-centre of the "
                   "image, bounded by the nearest lane lines). 'alternative' = other lanes in the SAME direction the car could move "
@@ -245,7 +250,22 @@ def build_request(image: np.ndarray, proposals: list[dict], cfgs: list[dict], pr
                   "parallel strokes); position relative to the ego lane (the two lines bounding the ego lane are its left/right).",
                   "- Road curb = the physical edge between road and kerb/sidewalk, not a painted line.",
                   "- Traffic signs: read the sign face in the zoomed crop (shape, colour, symbol, text) before choosing attributes; "
-                  "a sign seen from the back or too small to read gets the guideline's unknown/other value."]
+                  "a sign seen from the back or too small to read gets the guideline's unknown/other value.",
+                  "- Traffic lights: facing = front when the lamp faces are visible, side when you see the side of the housing "
+                  "at an angle, back when you see the back plate. color = the lamp that is lit; when the lamp faces cannot be "
+                  "seen (side/back) use unknown, not off. A yellow-painted housing is not a yellow light."]
+    if re.search(r"seat|belt|hand|wheel|gaze|eye|glasses|driver|passenger|child", road):
+        lines += ["", "IN-CABIN CONVENTIONS (the guideline above wins when it says otherwise):",
+                  "- Infrared cabin images are normal: judge from shapes, not colour.",
+                  "- Seatbelt: a strap running diagonally across the chest/shoulder = worn. Not worn only when the chest is "
+                  "visible without a strap. unknown only when the upper body is hidden.",
+                  "- Hands: on the wheel only when the hand touches/grips the steering wheel rim; a hand on the lap, phone, "
+                  "face, gear stick or in the air = not on the wheel. unknown only when the hand is out of frame.",
+                  "- Child seat: occupied when a child/baby (or a large object) is in it; empty when the seat surface is "
+                  "visible and nothing is in it.",
+                  "- Eyes / gaze: open vs closed from the eyelids in the crop; glasses when frames are visible; gaze zone from "
+                  "head and eye direction (road ahead, mirrors, centre console, phone...). Pick the closest zone; other only "
+                  "when the gaze matches none of them, unknown only when the eyes are hidden."]
     if memory.get("lessons"):
         lines += ["", "PROJECT LESSONS (confirmed by the annotator):"] + [f"- {l['text']}" for l in memory["lessons"]]
     if memory.get("examples"):

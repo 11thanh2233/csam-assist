@@ -64,7 +64,24 @@ def brightness(image: np.ndarray) -> float:
     return float(gray.mean())
 
 
-def _value(rule: str, values: list[str], image: np.ndarray, cache: dict) -> tuple[Optional[str], str]:
+# 0.9.15: mã camera trong tên file -> hướng (FV = front, RV = rear, MVL / MVR = gương trái / phải)
+CAMERA_CODES = {"fv": ("front",), "rv": ("rear", "back"), "mvl": ("left",), "mvr": ("right",)}
+
+
+def camera_from_filename(filename: str, values: list[str]) -> Optional[tuple[str, str]]:
+    """(giá trị, mã) khi tên file có mã camera và task có giá trị fisheye khớp hướng đó."""
+    from .memory import name_tokens
+
+    fish = [v for v in values if "fisheye" in norm(v)]
+    for code in name_tokens(filename):
+        for word in CAMERA_CODES.get(code, ()):
+            hit = next((v for v in fish if word in norm(v).replace("fisheye", "")), None)
+            if hit:
+                return hit, code.upper()
+    return None
+
+
+def _value(rule: str, values: list[str], image: np.ndarray, cache: dict, filename: str = "") -> tuple[Optional[str], str]:
     """(giá trị, ghi chú). Giá trị None = tool không đoán, bạn chọn."""
     if rule == "modality":
         if "ir" not in cache:
@@ -79,6 +96,9 @@ def _value(rule: str, values: list[str], image: np.ndarray, cache: dict) -> tupl
         want = "day" if luma >= 95 else ("dusk" if luma >= 55 and _pick_value(values, "dusk") else "night")
         return _pick_value(values, want), f"độ sáng trung bình {luma:.0f}/255"
     if rule == "camera":
+        named = camera_from_filename(filename, values)
+        if named:
+            return named[0], f"tên file có '{named[1]}'"
         if "fisheye" not in cache:
             cache["fisheye"] = fisheye_like(image)
         if cache["fisheye"]:
@@ -113,7 +133,7 @@ def suggest(image: np.ndarray, cfgs: list[dict], guess: Optional[Callable] = Non
                                else f"học từ cách bạn chốt: tên file có '{got[1]}'")
                 continue
             rule = rules.get(name) or _rule_by_name(name, values)
-            value, note = _value(rule, values, image, cache) if rule != "manual" else (None, "")
+            value, note = _value(rule, values, image, cache, filename) if rule != "manual" else (None, "")
             if note:
                 notes[name] = note
             if value is not None:

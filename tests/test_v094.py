@@ -219,7 +219,7 @@ def test_light_color_and_fisheye_edge():
     img = np.zeros((200, 200, 3), np.uint8)
     cv2.circle(img, (50, 40), 8, (255, 30, 20), -1)   # RGB đỏ
     assert P.light_color(img, [30, 20, 70, 100]) == "red"
-    assert P.light_color(img, [120, 120, 180, 180]) == "off"
+    assert P.light_color(img, [120, 120, 180, 180]) == "none", "0.9.15: không thấy bóng sáng = không biết, không phải off"
     cfgs = [{"label_id": 13, "attr_rules": {"color": "light_color", "edge_zone": "fisheye_edge", "type": "manual"},
              "label_attributes": [{"name": "color", "values": ["red", "green", "off"]}, {"name": "edge_zone", "values": ["false", "true"]},
                                   {"name": "type", "values": ["vehicle"]}]}]

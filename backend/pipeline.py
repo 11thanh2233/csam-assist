@@ -880,18 +880,30 @@ def fisheye_circle(image: np.ndarray) -> Optional[tuple[float, float, float]]:
 
 
 def light_color(image: np.ndarray, box: list[float]) -> Optional[str]:
-    """Màu đang sáng của cụm đèn: điểm ảnh rất sáng và đậm màu trong hộp. Không có thì 'off'."""
+    """Màu đang sáng của cụm đèn. 0.9.15: chỉ đếm quầng màu quanh lõi rất sáng của bóng đèn (vỏ đèn sơn vàng dưới
+    nắng không còn bị tính là đèn vàng). Không thấy bóng nào sáng -> 'none' (mặt đèn quay đi hoặc đèn tắt).
+    Hai màu gần ngang nhau -> None: bạn chọn."""
     x1, y1, x2, y2 = [int(round(v)) for v in box]
     crop = image[max(0, y1):max(0, y2), max(0, x1):max(0, x2)]
     if crop.size == 0 or crop.ndim != 3:
         return None
     hsv = cv2.cvtColor(np.ascontiguousarray(crop.astype(np.uint8)), cv2.COLOR_RGB2HSV)
-    lit = (hsv[..., 2] >= 170) & (hsv[..., 1] >= 90)
-    if np.count_nonzero(lit) < max(3, crop.shape[0] * crop.shape[1] * 0.01):
-        return "off"
-    hue = hsv[..., 0][lit].astype(float) * 2   # OpenCV: 0..180 -> độ
-    votes = {"red": np.count_nonzero((hue < 20) | (hue > 330)), "yellow": np.count_nonzero((hue >= 20) & (hue < 70)),
-             "green": np.count_nonzero((hue >= 70) & (hue < 200))}
+    val, sat = hsv[..., 2].astype(int), hsv[..., 1].astype(int)
+    # lõi bóng đèn: sáng hơn hẳn phần còn lại của hộp (vỏ đèn dù sáng cũng đều màu, không có điểm nổi bật)
+    thr = max(200, min(250, int(np.percentile(val, 50)) + 40))
+    core = (val >= thr).astype(np.uint8)
+    if np.count_nonzero(core) < 2:
+        return "none"
+    k = max(3, int(min(crop.shape[:2]) * 0.15) | 1)
+    halo = cv2.dilate(core, np.ones((k, k), np.uint8)).astype(bool) & (sat >= 70) & (val >= thr - 25)
+    if np.count_nonzero(halo) < 2:
+        return None
+    hue = hsv[..., 0][halo].astype(float) * 2   # OpenCV: 0..180 -> độ
+    votes = {"red": np.count_nonzero((hue < 18) | (hue > 330)), "yellow": np.count_nonzero((hue >= 18) & (hue < 62)),
+             "green": np.count_nonzero((hue >= 75) & (hue < 210))}
+    best = sorted(votes.values())
+    if best[-1] < 2 or best[-1] < 1.5 * best[-2]:
+        return None
     return max(votes, key=votes.get)
 
 
@@ -932,7 +944,11 @@ def apply_attr_rules(proposals: list[dict], image: np.ndarray, cfgs: list[dict])
                     value = _pick_value(vals, "true" if edge else "false") if vals else ("true" if edge else "false")
             elif rule == "light_color" and box:
                 color = light_color(image, box)
+                if color == "none":     # không thấy mặt đèn sáng: nhìn nghiêng / từ sau thì không biết màu
+                    color = "unknown" if _pick_value(vals, "unknown") else None
                 value = _pick_value(vals, color) if color else None
+                if color == "unknown" or value is None:
+                    review.append(name)
             elif rule in ("manual", "unknown_default"):
                 review.append(name)
             key = norm(name)
