@@ -966,6 +966,55 @@ def apply_attr_rules(proposals: list[dict], image: np.ndarray, cfgs: list[dict])
             p["review_attributes"] = review
 
 
+def _clean_rules(rules) -> list[dict]:
+    out = []
+    for r in rules or []:
+        if not isinstance(r, dict):
+            continue
+        labels = [str(x).strip() for x in r.get("labels") or [] if str(x).strip()][:20]
+        inside = [str(x).strip() for x in r.get("inside") or [] if str(x).strip()][:3]
+        if labels and inside:
+            out.append({"labels": labels, "inside": inside, "note": str(r.get("note") or "").strip()[:300]})
+    return out
+
+
+def guideline_exclusions(proposals: list[dict], rules, engine: Optional[Engine], state: Any, shape: tuple) -> int:
+    """0.9.16: luật "không gán" của guideline (profile.exclude_when), ví dụ không gán person / hand cho em bé nằm trong
+    nôi. Đề xuất thuộc label của luật mà nằm trong vật luật nêu (tìm bằng model theo chữ tiếng Anh) thì bỏ tick và gắn
+    cờ GUIDELINE_EXCLUDE. Chỉ gợi ý: bạn vẫn tick lại được. Trả số đề xuất bị bỏ tick."""
+    rules = _clean_rules(rules)
+    if not rules or engine is None or state is None:
+        return 0
+    n = 0
+    for rule in rules:
+        names = {norm(x) for x in rule["labels"]}
+        hit = [p for p in proposals if p.get("bbox") and norm(p.get("label_name") or "") in names]
+        if not hit:
+            continue
+        boxes = []
+        for prompt in rule["inside"]:
+            try:
+                found = engine.segment_text(state, prompt, 0.4)
+            except Exception:  # noqa: BLE001 - model lỗi: bỏ qua luật này ở frame này
+                found = []
+            for inst in found:
+                ys, xs = np.nonzero(inst.mask)
+                if xs.size and inst.mask.shape == tuple(shape):
+                    boxes.append([float(xs.min()), float(ys.min()), float(xs.max() + 1), float(ys.max() + 1)])
+        for p in hit:
+            b = p["bbox"]
+            area = max((b[2] - b[0]) * (b[3] - b[1]), 1e-6)
+            for c in boxes:
+                w, h = min(b[2], c[2]) - max(b[0], c[0]), min(b[3], c[3]) - max(b[1], c[1])
+                if max(w, 0) * max(h, 0) / area >= 0.6:            # phần lớn hộp nằm trong vật (nôi, ghế em bé...)
+                    p["checked"] = False
+                    add_flag(p.setdefault("flags", []), "GUIDELINE_EXCLUDE",
+                             f"Guideline dặn không gán: {rule['note'] or ', '.join(rule['labels']) + ' trong ' + rule['inside'][0]}")
+                    n += 1
+                    break
+    return n
+
+
 def finalize(proposals: list[dict]) -> list[dict]:
     order = {"polygon": 0, "mask": 0, "polyline": 1, "rectangle": 2}
     proposals.sort(key=lambda p: (order.get(p["type"], 3), p["label_name"], -p["score"]))

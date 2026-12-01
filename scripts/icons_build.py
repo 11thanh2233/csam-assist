@@ -6,6 +6,7 @@
 Ghi vào:
   - userscript/sam3-cvat-assist.user.js: khối `const ICONS = {...}` giữa hai dấu `icons:begin` / `icons:end`;
   - desktop/ui/control.html: khối `const IC = {...}` giữa hai dấu như trên;
+  - userscript/tools-3d.user.js (0.9.16): khối `const ICONS = {...}` chỉ gồm icon script đó gọi bằng `ico('tên')`;
   - docs/design/icons.html: trang tra cứu (tên, nhóm, dùng ở đâu, cỡ 16 / 20 / 24 px, nền sáng / tối).
 Không sửa tay các khối này.
 """
@@ -94,6 +95,8 @@ def main() -> int:
     targets = {
         ROOT / "userscript" / "sam3-cvat-assist.user.js": lambda t: _replace(t, "// " + BEGIN, "// " + END, userscript_block(icons)),
         ROOT / "desktop" / "ui" / "control.html": lambda t: _replace(t, "/* " + BEGIN + " */", "/* " + END, control_block(icons)),
+        ROOT / "userscript" / "tools-3d.user.js": lambda t: _replace(t, "// " + BEGIN, "// " + END, userscript_block(
+            {n: v for n, v in icons.items() if n in set(re.findall(r"ico\('([a-z]+)'", t))})),
         ROOT / "docs" / "design" / "icons.html": lambda t: gallery(data),
     }
     stale = []

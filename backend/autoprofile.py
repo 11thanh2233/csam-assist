@@ -299,6 +299,10 @@ LLM_SCHEMA = (
     '"strategy": cách dựng hình, một trong "instance" (mỗi vật một hình), "region" (gộp các mảnh thành một vùng), '
     '"ground" (vùng mặt đường liền với xe), "edge" (mép của vùng mặt đường), "centerline" (đường giữa vệt sơn)}], '
     '"exclude": [những thứ guideline dặn KHÔNG gán, ví dụ poster, gương], '
+    '"exclude_when": [{"labels": [task label names exactly as given that must NOT be annotated in this case], '
+    '"inside": [1-3 short English noun phrases for the object that contains them, for an image segmentation model, '
+    'e.g. "baby crib", "bassinet"], "note": the guideline sentence, quoted}] '
+    '(only "do not annotate X when it is inside / on Y" rules written in the guideline; empty list if none), '
     '"tracking": {"reid_max_gap_frames": số hoặc null, "max_occluded_keyframes": số hoặc null, '
     '"occluded_hidden_pct": % diện tích toàn thân bị che để đặt occluded hoặc null, "outside_hidden_pct": % để đặt outside hoặc null}}'
 )
@@ -316,6 +320,40 @@ def llm_extract(llm, markdown: str, task_labels: list[dict]) -> dict:
               "không chắc thì để null. Không đổi tên label, attribute hay điểm.")
     data = parse_json(llm.complete(system, ask, max_tokens=6000))
     return data if isinstance(data, dict) else {}
+
+
+NEGATIVE = re.compile(r"\b(không|đừng|chớ|cấm|bỏ qua|do not|don't|never|must not|should not|not)\b", re.I)
+ANNOTATE = re.compile(r"\b(gán|đánh|vẽ|khoanh|label|annotate|annotated|mark|tag|box)\b", re.I)
+
+
+def exclude_hints(markdown: str, task_labels: list[dict]) -> list[dict]:
+    """0.9.16: câu guideline dặn KHÔNG gán một label của task (đọc bằng luật, không cần LLM). Panel hiện để bạn
+    biến thành luật (thêm vật chứa bằng tiếng Anh cho model tìm)."""
+    names = [l["name"] for l in task_labels if l.get("name")]
+    out, seen = [], set()
+    for raw in re.split(r"(?<=[.!?;])\s+|\n+", markdown or ""):
+        line = re.sub(r"^[\s>*#|\-•\d.)]+", "", raw).strip()
+        if len(line) < 8 or len(line) > 400 or not NEGATIVE.search(line) or not ANNOTATE.search(line):
+            continue
+        low = norm(line)
+        hit = [n for n in names if re.search(r"(?<![a-z0-9])" + re.escape(norm(n)) + r"(?![a-z0-9])", low)]
+        if hit and line not in seen:
+            seen.add(line)
+            out.append({"labels": hit, "text": line})
+    return out[:20]
+
+
+def _exclude_rules(llm_data: dict, task_labels: list[dict]) -> list[dict]:
+    names = {norm(l["name"]): l["name"] for l in task_labels if l.get("name")}
+    out = []
+    for r in llm_data.get("exclude_when") or []:
+        if not isinstance(r, dict):
+            continue
+        labels = [names[norm(str(x))] for x in r.get("labels") or [] if norm(str(x)) in names]
+        inside = [str(x).strip() for x in r.get("inside") or [] if str(x).strip()][:3]
+        if labels and inside:
+            out.append({"labels": labels, "inside": inside, "note": str(r.get("note") or "").strip()[:300]})
+    return out[:20]
 
 
 # -------------------------------------------------------------- dựng ---
@@ -560,13 +598,16 @@ def build(task_labels: list[dict], profiles: dict[str, dict], *, project: Option
         "labels": entries, "rules": rules,
         "checklist": analysis.get("checklist") or [],
         "exclude": [str(x) for x in llm_data.get("exclude") or []][:20],
+        # 0.9.16: luật "không gán X khi nằm trong Y" (tool bỏ tick đề xuất khớp luật, cả khi không bật Claude)
+        "exclude_when": _exclude_rules(llm_data, task_labels),
         # 0.9.5: các đoạn guideline Claude cần khi xem ảnh (occluded/outside, thuộc tính, tag, những thứ không gán)
         "guide_notes": guide_notes(markdown) if markdown else "",
     }
     if not markdown:
         warnings.append("Chưa có guideline: tool dựng theo label của task và profile có sẵn. Thêm guideline để tool hiểu "
                         "định nghĩa, kích thước tối thiểu và quy ước trái/phải.")
-    return {"profile": profile, "rows": rows, "warnings": warnings, "lr": lr}
+    return {"profile": profile, "rows": rows, "warnings": warnings, "lr": lr,
+            "exclude_hints": exclude_hints(markdown, task_labels) if markdown else []}
 
 
 def analysis_shape(analysis: dict, name: str) -> Optional[str]:

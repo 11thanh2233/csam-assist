@@ -19,8 +19,9 @@
  *     tô tên camera đang nhìn, chế độ bay;
  *   - "CVAT Annotator Toolbar" (phần 3D): điểm trắng, vòng bán kính, khoá chọn khi rê chuột, xoay hướng cuboid, đổi shape <-> track;
  *   - "CVAT 3D Tools" 1.1.11: tô màu theo độ cao, kéo cạnh cuboid ở Top/Side/Front, cuboid mới tự đặt xuống đất.
- * Không lấy: "Lên backlog" (cần server + repo riêng), điểm hình trái tim, lưới mặt đất, chiếu cuboid lên ảnh theo bộ hiệu chỉnh
- * cài cứng của một bộ dữ liệu.
+ * Không lấy: "Lên backlog" (cần server + repo riêng), điểm hình trái tim, lưới mặt đất, bộ hiệu chỉnh camera cài cứng của một
+ * bộ dữ liệu (0.9.16: chiếu cuboid lên ảnh camera theo hiệu chỉnh bạn dán vào, xem "Hiệu chỉnh…").
+ * 0.9.16: số mét trên vòng khoảng cách, chọn nhiều cuboid (Shift + bấm), icon dùng chung với panel.
  * Chạy TRONG TRANG (@grant none) vì phải đọc store Redux / three.js của trang. Chỉ đổi cách hiển thị trên máy bạn, trừ các nút
  * sửa cuboid (xoay, kéo cạnh, đặt xuống đất, đổi loại, copy): những nút đó sửa annotation như thao tác tay, Ctrl+Z để hoàn tác.
  */
@@ -30,7 +31,7 @@
   window.__la3dTools = true;
 
   // <i18n-catalog> phần này do scripts/i18n_build.py sinh, đừng sửa tay
-  const I18N_DATA = {"codes":{},"strings":{" (bỏ qua {0} keyframe khoá)":" (skipped {0} locked keyframes)","Bay: chuột nhìn · WASD · Q/E · Shift · Z/Esc thoát":"Fly: mouse to look · WASD · Q/E · Shift · Z/Esc to exit","Bán kính (m), cách nhau bằng dấu phẩy":"Radii (m), comma-separated","Chuột nhìn, WASD đi, Q/E lên xuống, Shift nhanh, Z/Esc thoát":"Mouse to look, WASD to move, Q/E down/up, Shift faster, Z/Esc to exit","Chưa chọn cuboid.":"No cuboid selected.","Chưa chọn cuboid: bấm vào cuboid (hoặc chọn ở danh sách bên phải)":"No cuboid selected: click a cuboid (or pick one in the list on the right)","Chưa vào job 3D":"Not in a 3D job","Chế độ bay (Z)":"Fly mode (Z)","Chỉ giữ điểm quanh cuboid":"Only points around cuboid","Chỉ giữ điểm quanh cuboid #{0}":"Showing only points around cuboid #{0}","Chọn cuboid (bấm vào nó) rồi bấm nút.":"Select a cuboid (click it), then press a button.","Copy mọi cuboid sang frame…":"Copy all cuboids to frame…","Copy {0} cuboid từ frame {1} sang frame:":"Copy {0} cuboids from frame {1} to frame:","Cuboid mới tự đặt xuống đất":"New cuboids snap to the ground","Cuboid đang khoá (lock): mở khoá rồi làm lại":"The cuboid is locked: unlock it and try again","Công cụ 3D":"3D tools","Cỡ / độ sáng: dùng nút Point cloud có sẵn của trang (trên khung Perspective).":"Size / brightness: use the site's own Point cloud button (above the Perspective view).","Cỡ điểm ":"Point size ","Frame này không có cuboid.":"This frame has no cuboids.","Frame đích không hợp lệ.":"Invalid target frame.","Giữ label, thuộc tính, vị trí; Ctrl+Z để hoàn tác":"Keeps label, attributes, position; Ctrl+Z to undo","Hiện tất cả điểm":"Show all points","Khoá chọn khi rê chuột":"Keep selection while hovering","Không tìm thấy cuboid ở frame này":"Cuboid not found on this frame","Không tìm thấy mặt đất.":"Ground not found.","Không đọc được các keyframe của track":"Could not read the track's keyframes","Kéo cạnh cuboid ở Top/Side/Front":"Drag cuboid edges in Top/Side/Front","Lỗi: {0}":"Error: {0}","Màu gốc":"Original colors","Màu theo độ cao":"Color by height","Màu điểm":"Point color","Thu nhỏ":"Minimize","Track đang outside ở frame này: chuyển tới frame track còn hiện rồi làm lại":"The track is outside on this frame: go to a frame where it is visible and try again","Vòng khoảng cách":"Distance rings","Xoay Perspective nhìn về phía đầu xe rồi bấm: tô đúng tên camera đang nhìn":"Turn the Perspective view toward the vehicle front, then press: the camera you look through gets highlighted","Xoay cả track (mọi keyframe)":"Rotate the whole track (all keyframes)","Điểm trắng":"White points","Đã copy {0} cuboid sang frame {1} (nhớ lưu).":"Copied {0} cuboids to frame {1} (remember to save).","Đã thoát chế độ bay":"Left fly mode","Đã xoay {0} cho {1} keyframe của track #{2}{3}":"Rotated {0} on {1} keyframes of track #{2}{3}","Đã xoay {0}. Ctrl+Z để hoàn tác":"Rotated {0}. Ctrl+Z to undo","Đã đặt cuboid #{0} xuống đất (z = {1})":"Put cuboid #{0} on the ground (z = {1})","Đã đổi #{0} shape → track #{1}: tua các frame sau để chỉnh khung, đặt outside khi vật ra khỏi tầm nhìn. Ctrl+S để lưu.":"Changed #{0} shape → track #{1}: step through later frames to adjust the box, set outside when the object leaves the view. Ctrl+S to save.","Đã đổi #{0} track → shape #{1}. Ctrl+S để lưu.":"Changed #{0} track → shape #{1}. Ctrl+S to save.","Đầu xe = {0}° (lưu cho trang này).":"Vehicle front = {0}° (saved for this site).","Đặt cuboid xuống mặt đất":"Put cuboid on the ground","Đặt hướng đầu xe = hướng đang nhìn":"Set vehicle front = current view direction","Đổi Shape ↔ Track":"Switch Shape ↔ Track","Đổi đầu cuboid, giữ khung (Alt+R)":"Flip the cuboid heading, keep the box (Alt+R)","Độ sáng ":"Brightness ","Ẩn (hiện lại bằng phím tắt, mặc định Alt+M; đổi ở Cài đặt panel)":"Hide (show again with the shortcut, Alt+M by default; change it in panel Settings)","Ẩn các điểm ở xa cuboid đang chọn (cách 1 m)":"Hide points away from the selected cuboid (1 m margin)"}};
+  const I18N_DATA = {"codes":{},"strings":{" (bỏ qua {0} keyframe khoá)":" (skipped {0} locked keyframes)","Bay: chuột nhìn · WASD · Q/E · Shift · Z/Esc thoát":"Fly: mouse to look · WASD · Q/E · Shift · Z/Esc to exit","Bán kính (m), cách nhau bằng dấu phẩy":"Radii (m), comma-separated","Bỏ nhóm":"Clear group","Chiếu cuboid lên ảnh camera":"Project cuboids onto camera images","Chuột nhìn, WASD đi, Q/E lên xuống, Shift nhanh, Z/Esc thoát":"Mouse to look, WASD to move, Q/E down/up, Shift faster, Z/Esc to exit","Chưa chọn cuboid.":"No cuboid selected.","Chưa chọn cuboid: bấm vào cuboid (hoặc chọn ở danh sách bên phải)":"No cuboid selected: click a cuboid (or pick one in the list on the right)","Chưa vào job 3D":"Not in a 3D job","Chế độ bay (Z)":"Fly mode (Z)","Chỉ giữ điểm quanh cuboid":"Only points around cuboid","Chỉ giữ điểm quanh cuboid #{0}":"Showing only points around cuboid #{0}","Chỉ giữ điểm quanh {0} cuboid":"Showing only points around {0} cuboids","Chọn cuboid (bấm vào nó) rồi bấm nút.":"Select a cuboid (click it), then press a button.","Chọn hết frame này":"Select all on this frame","Copy các cuboid sang frame…":"Copy cuboids to frame…","Copy {0} cuboid từ frame {1} sang frame:":"Copy {0} cuboids from frame {1} to frame:","Cuboid mới tự đặt xuống đất":"New cuboids snap to the ground","Cuboid đang khoá (lock): mở khoá rồi làm lại":"The cuboid is locked: unlock it and try again","Công cụ 3D":"3D tools","Cả nhóm nếu đã chọn nhóm, không thì mọi cuboid của frame":"The group if one is selected, otherwise every cuboid on the frame","Cỡ / độ sáng: dùng nút Point cloud có sẵn của trang (trên khung Perspective).":"Size / brightness: use the site's own Point cloud button (above the Perspective view).","Cỡ điểm ":"Point size ","Dán hiệu chỉnh camera (JSON), mỗi camera một mục đặt theo tên camera: K là ma trận nội 3×3, T là ma trận 4×4 đổi toạ độ point cloud sang toạ độ camera (x phải, y xuống, z trước). Thêm D nếu ống kính méo, model \"fisheye\" nếu là mắt cá, width / height là cỡ ảnh lúc hiệu chỉnh.":"Paste the camera calibration (JSON), one entry per camera named after the camera: K is the 3×3 intrinsic matrix, T is the 4×4 matrix from point-cloud to camera coordinates (x right, y down, z forward). Add D for lens distortion, model \"fisheye\" for fisheye lenses, width / height for the image size used in calibration.","Dán hiệu chỉnh camera để chiếu đúng":"Paste the camera calibration for an accurate projection","Frame này không có cuboid.":"This frame has no cuboids.","Frame đích không hợp lệ.":"Invalid target frame.","Giữ label, thuộc tính, vị trí; Ctrl+Z để hoàn tác":"Keeps label, attributes, position; Ctrl+Z to undo","Hiện tất cả điểm":"Show all points","Hiệu chỉnh lỗi: {0}":"Calibration error: {0}","Hiệu chỉnh…":"Calibration…","Khoá chọn khi rê chuột":"Keep selection while hovering","Không tìm thấy cuboid ở frame này":"Cuboid not found on this frame","Không tìm thấy mặt đất.":"Ground not found.","Không đọc được camera nào: mỗi camera cần K (3×3) và T (4×4).":"No camera could be read: each camera needs K (3×3) and T (4×4).","Không đọc được các keyframe của track":"Could not read the track's keyframes","Kéo cạnh cuboid ở Top/Side/Front":"Drag cuboid edges in Top/Side/Front","Lưu hiệu chỉnh":"Save calibration","Lỗi: {0}":"Error: {0}","Màu gốc":"Original colors","Màu theo độ cao":"Color by height","Màu điểm":"Point color","Nhóm: chưa có (Shift + bấm cuboid để thêm)":"Group: empty (Shift + click a cuboid to add)","Nhóm: {0} cuboid":"Group: {0} cuboids","Shift + bấm cuboid: thêm / bỏ khỏi nhóm. Xoay, đặt xuống đất, chỉ giữ điểm, copy làm cho cả nhóm.":"Shift + click a cuboid: add to / remove from the group. Rotate, put on ground, only points around and copy act on the whole group.","Thu nhỏ":"Minimize","Track đang outside ở frame này: chuyển tới frame track còn hiện rồi làm lại":"The track is outside on this frame: go to a frame where it is visible and try again","Vòng khoảng cách":"Distance rings","Xoay Perspective nhìn về phía đầu xe rồi bấm: tô đúng tên camera đang nhìn":"Turn the Perspective view toward the vehicle front, then press: the camera you look through gets highlighted","Xoay cả track (mọi keyframe)":"Rotate the whole track (all keyframes)","Điểm trắng":"White points","Đã copy {0} cuboid sang frame {1} (nhớ lưu).":"Copied {0} cuboids to frame {1} (remember to save).","Đã lưu hiệu chỉnh {0} camera: {1}":"Saved calibration for {0} cameras: {1}","Đã thoát chế độ bay":"Left fly mode","Đã xoay {0} cho {1} cuboid. Ctrl+Z để hoàn tác (mỗi cuboid một lần)":"Rotated {0} on {1} cuboids. Ctrl+Z to undo (once per cuboid)","Đã xoay {0} cho {1} keyframe của track #{2}{3}":"Rotated {0} on {1} keyframes of track #{2}{3}","Đã xoay {0}. Ctrl+Z để hoàn tác":"Rotated {0}. Ctrl+Z to undo","Đã xoá hiệu chỉnh camera.":"Camera calibration removed.","Đã đặt cuboid #{0} xuống đất (z = {1})":"Put cuboid #{0} on the ground (z = {1})","Đã đặt {0} cuboid xuống đất":"Put {0} cuboids on the ground","Đã đổi #{0} shape → track #{1}: tua các frame sau để chỉnh khung, đặt outside khi vật ra khỏi tầm nhìn. Ctrl+S để lưu.":"Changed #{0} shape → track #{1}: step through later frames to adjust the box, set outside when the object leaves the view. Ctrl+S to save.","Đã đổi #{0} track → shape #{1}. Ctrl+S để lưu.":"Changed #{0} track → shape #{1}. Ctrl+S to save.","Đóng":"Close","Đầu xe = {0}° (lưu cho trang này).":"Vehicle front = {0}° (saved for this site).","Đặt cuboid xuống mặt đất":"Put cuboid on the ground","Đặt hướng đầu xe = hướng đang nhìn":"Set vehicle front = current view direction","Đổi Shape ↔ Track":"Switch Shape ↔ Track","Đổi đầu cuboid, giữ khung (Alt+R)":"Flip the cuboid heading, keep the box (Alt+R)","Độ sáng ":"Brightness ","Ẩn (hiện lại bằng phím tắt, mặc định Alt+M; đổi ở Cài đặt panel)":"Hide (show again with the shortcut, Alt+M by default; change it in panel Settings)","Ẩn các điểm ở xa cuboid đang chọn (cách 1 m)":"Hide points away from the selected cuboid (1 m margin)"}};
   // Bộ máy dịch dùng chung cho panel và bảng điều khiển của app. Cách khớp giống hệt backend/i18n/__init__.py.
   // makeI18n({strings: {vi: en}, codes: {vi: 'E_...'}}) -> { tr(text), code(text, status), withCode(msg, code) }
   function makeI18n(data) {
@@ -221,8 +222,127 @@
     set(k, v) { try { localStorage.setItem('la3d.' + k, JSON.stringify(v)); } catch (e) { /* bộ nhớ trình duyệt đầy */ } },
   };
   const opt = Object.assign({ size: 1, bright: 1, color: 'orig', rings: false, radii: '30,40,50', lock: true, edges: true,
-    snapNew: true, allKeys: true }, LS.get('opt', {}));
+    snapNew: true, allKeys: true, project: false }, LS.get('opt', {}));
   const saveOpt = () => LS.set('opt', opt);
+
+  // Bộ icon dùng chung với panel (docs/design/icons.json); chỉ những icon script này dùng
+  // icons:begin (scripts/icons_build.py)
+  const ICONS = {
+    min: 'M5 12h14',
+    max: 'M6 15l6-6 6 6',
+    x: 'M6 6l12 12M18 6L6 18',
+    restart: 'M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5',
+  };
+  // icons:end
+  function ico(name) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'ic');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of String(ICONS[name] || '').split('|').filter(Boolean)) {
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+    }
+    return svg;
+  }
+
+  // ---- 0.9.16: chiếu cuboid lên ảnh camera ----
+  // Hiệu chỉnh mỗi camera: K (ma trận nội 3×3, hoặc fx fy cx cy), T (4×4 hoặc 3×4: toạ độ point cloud -> toạ độ camera,
+  // x phải, y xuống, z trước; hoặc R + t, hoặc cam_to_lidar), D (méo ống kính: k1 k2 p1 p2 k3, hoặc k1..k4 nếu model
+  // fisheye), width / height (cỡ ảnh lúc hiệu chỉnh). Không có hiệu chỉnh thì không chiếu: đoán sẽ lệch, không "chính xác".
+  const flat = (v) => (Array.isArray(v) ? v.flat(2).map(Number) : []);
+  function mat3(v) { const f = flat(v); return f.length === 9 && f.every(Number.isFinite) ? f : null; }
+  function mat4(v) {
+    const f = flat(v);
+    if (f.length === 12) f.push(0, 0, 0, 1);
+    return f.length === 16 && f.every(Number.isFinite) ? f : null;
+  }
+  function invRigid(T) {
+    const t = [T[3], T[7], T[11]];
+    const Rt = [T[0], T[4], T[8], T[1], T[5], T[9], T[2], T[6], T[10]];
+    const ti = [0, 1, 2].map((r) => -(Rt[3 * r] * t[0] + Rt[3 * r + 1] * t[1] + Rt[3 * r + 2] * t[2]));
+    return [Rt[0], Rt[1], Rt[2], ti[0], Rt[3], Rt[4], Rt[5], ti[1], Rt[6], Rt[7], Rt[8], ti[2], 0, 0, 0, 1];
+  }
+  function parseCalib(text) {
+    if (!String(text || '').trim()) return { cams: {}, error: '' };
+    let data;
+    try { data = JSON.parse(text); } catch (e) { return { cams: {}, error: e.message }; }
+    const src = data && data.cameras && typeof data.cameras === 'object' ? data.cameras : data;
+    const cams = {};
+    for (const [name, c] of Object.entries(src || {})) {
+      if (!c || typeof c !== 'object') continue;
+      let K = mat3(c.K || c.intrinsic || c.intrinsics || c.camera_matrix);
+      if (!K && [c.fx, c.fy, c.cx, c.cy].every((x) => x !== undefined && Number.isFinite(+x))) K = [+c.fx, 0, +c.cx, 0, +c.fy, +c.cy, 0, 0, 1];
+      let T = mat4(c.T || c.extrinsic || c.extrinsics || c.lidar_to_cam || c.lidar2cam);
+      const R = mat3(c.R);
+      if (!T && R && flat(c.t).length === 3) { const t = flat(c.t); T = [R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1]; }
+      const back = mat4(c.cam_to_lidar || c.cam2lidar);
+      if (!T && back) T = invRigid(back);
+      if (!K || !T) continue;
+      cams[name.toLowerCase()] = { K, T, D: flat(c.D || c.dist || c.distortion).filter(Number.isFinite),
+        fisheye: /fish|equidist|kb/i.test(String(c.model || c.distortion_model || '')), w: +c.width || 0, h: +c.height || 0 };
+    }
+    return { cams, error: Object.keys(cams).length ? '' : 'Không đọc được camera nào: mỗi camera cần K (3×3) và T (4×4).' };
+  }
+  // điểm point cloud -> pixel của ảnh lúc hiệu chỉnh; null nếu nằm sau camera hoặc ra ngoài vùng ống kính đo được
+  function camPoint(cam, p) {
+    const T = cam.T;
+    const x = T[0] * p[0] + T[1] * p[1] + T[2] * p[2] + T[3];
+    const y = T[4] * p[0] + T[5] * p[1] + T[6] * p[2] + T[7];
+    const z = T[8] * p[0] + T[9] * p[1] + T[10] * p[2] + T[11];
+    if (z <= 0.1) return null;
+    let a = x / z, b = y / z;
+    const D = cam.D;
+    if (cam.fisheye) {
+      const r = Math.hypot(a, b);
+      if (r > 1e-9) {
+        const th = Math.atan(r), t2 = th * th;
+        const thd = th * (1 + (D[0] || 0) * t2 + (D[1] || 0) * t2 ** 2 + (D[2] || 0) * t2 ** 3 + (D[3] || 0) * t2 ** 4);
+        a *= thd / r; b *= thd / r;
+      }
+    } else if (D.length) {
+      const [k1 = 0, k2 = 0, p1 = 0, p2 = 0, k3 = 0] = D;
+      const r2 = a * a + b * b;
+      if (r2 > 4) return null;                       // ngoài vùng đa thức méo còn đúng
+      const rad = 1 + k1 * r2 + k2 * r2 * r2 + k3 * r2 ** 3;
+      [a, b] = [a * rad + 2 * p1 * a * b + p2 * (r2 + 2 * a * a), b * rad + p1 * (r2 + 2 * b * b) + 2 * p2 * a * b];
+    }
+    const K = cam.K;
+    return [K[0] * a + K[1] * b + K[2], K[4] * b + K[5]];
+  }
+  // 8 góc cuboid [cx, cy, cz, rx, ry, rz, dài, rộng, cao]; góc i: bit 1 = +x (đầu), bit 2 = +y, bit 4 = +z.
+  // Xoay theo Euler 'XYZ' của three.js (R = Rx · Ry · Rz), giống trang gán nhãn.
+  function corners(pts) {
+    const [cx, cy, cz, rx, ry, rz, l, w, hh] = pts;
+    const [A, B, C, Dd, E, F] = [Math.cos(rx), Math.sin(rx), Math.cos(ry), Math.sin(ry), Math.cos(rz), Math.sin(rz)];
+    const R = [C * E, -C * F, Dd,
+      A * F + B * E * Dd, A * E - B * F * Dd, -B * C,
+      B * F - A * E * Dd, B * E + A * F * Dd, A * C];
+    const out = [];
+    for (let i = 0; i < 8; i++) {
+      const v = [(i & 1 ? 0.5 : -0.5) * l, (i & 2 ? 0.5 : -0.5) * w, (i & 4 ? 0.5 : -0.5) * hh];
+      out.push([0, 1, 2].map((r) => [cx, cy, cz][r] + R[3 * r] * v[0] + R[3 * r + 1] * v[1] + R[3 * r + 2] * v[2]));
+    }
+    return out;
+  }
+  const EDGES = [];
+  for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) if (!(i & bit)) EDGES.push([i, i | bit]);
+  // cạnh cong theo méo ống kính: chia nhỏ rồi nối, bỏ đoạn ra sau camera
+  function strokeEdge(g, cam, a, b, toScreen) {
+    g.beginPath();
+    let pen = false;
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12;
+      const q = camPoint(cam, [0, 1, 2].map((r) => a[r] + (b[r] - a[r]) * t));
+      if (!q) { pen = false; continue; }
+      const [x, y] = toScreen(q);
+      if (pen) g.lineTo(x, y); else g.moveTo(x, y);
+      pen = true;
+    }
+    g.stroke();
+  }
 
   // ---- store Redux của trang (qua cây React gắn ở #root) ----
   let store = null;
@@ -355,16 +475,25 @@
     };
     const panel = el('div', { class: 'la3d' });
     const style = el('style', {});
-    style.textContent = '.la3d{position:fixed;z-index:9998;top:70px;right:340px;width:236px;padding:8px 10px;border-radius:8px;background:#162333;'
-      + 'color:#edf5ff;font:12px/1.45 system-ui,sans-serif;box-shadow:0 2px 10px #0006}.la3d button{font:inherit;padding:3px 6px;border-radius:5px;'
-      + 'border:1px solid #3a5372;background:#203247;color:#edf5ff;cursor:pointer}.la3d button:hover{background:#2b4563}.la3d .g{display:grid;gap:4px;margin-top:6px}'
-      + '.la3d .r{display:flex;gap:4px;align-items:center}.la3d .r>*{flex:1}.la3d label{display:flex;gap:6px;align-items:center}.la3d input[type=range]{width:100%}'
-      + '.la3d .mut{color:#aebfd4}.la3d input[type=text],.la3d select{font:inherit;background:#0f1a26;color:#edf5ff;border:1px solid #3a5372;border-radius:4px}'
-      + '.la3d[hidden],.la3d [hidden]{display:none!important}.la3d-facing{background:#0958d9!important}.la3d-facing span{color:#fff!important}';
+    // 0.9.16: màu theo DESIGN.md (bảng tối Night Navy, nhấn Review Blue Night), bo 8 / 10 px, icon nét 1.8 px
+    style.textContent = '.la3d{position:fixed;z-index:9998;top:70px;right:340px;width:248px;padding:8px 10px;border-radius:12px;background:#0e1a36;'
+      + 'border:1px solid #1d2d55;color:#fff;font:12px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 4px 16px #0007}'
+      + '.la3d button{font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:3px 6px;border-radius:8px;'
+      + 'border:1px solid #2a3c66;background:#1d2d55;color:#fff;cursor:pointer}.la3d button:hover{border-color:#2b66f7}'
+      + '.la3d button:focus-visible,.la3d input:focus-visible,.la3d select:focus-visible,.la3d textarea:focus-visible{outline:2px solid #2b66f7;outline-offset:1px}'
+      + '.la3d .ib{flex:0 0 auto;padding:3px;border-color:transparent;background:transparent}.la3d .ib:hover{background:#1d2d55}'
+      + '.la3d .ic{width:15px;height:15px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}'
+      + '.la3d .g{display:grid;gap:4px;margin-top:6px}.la3d .r{display:flex;gap:4px;align-items:center}.la3d .r>*{flex:1}'
+      + '.la3d label{display:flex;gap:6px;align-items:center}.la3d input[type=range]{width:100%;accent-color:#2b66f7}.la3d input[type=checkbox]{accent-color:#2b66f7}'
+      + '.la3d .mut{color:#a9b5cf}.la3d input[type=text],.la3d select,.la3d textarea{font:inherit;background:#0b1530;color:#fff;border:1px solid #2a3c66;border-radius:8px;padding:2px 4px}'
+      + '.la3d textarea{width:100%;box-sizing:border-box;font:11px/1.4 Consolas,monospace;resize:vertical}'
+      + '.la3d[hidden],.la3d [hidden],.la3d-ring[hidden]{display:none!important}.la3d-facing{background:#2b66f7!important}.la3d-facing span{color:#fff!important}'
+      + '.la3d-ring{position:fixed;z-index:9997;pointer-events:none;font:600 11px/1 system-ui,sans-serif;padding:2px 4px;border-radius:6px;'
+      + 'background:#0e1a36cc;transform:translate(-50%,-50%);white-space:nowrap}.la3d-proj{position:fixed;z-index:9997;pointer-events:none}';
     const status = el('div', { class: 'mut', style: 'margin-top:6px', text: 'Chọn cuboid (bấm vào nó) rồi bấm nút.' });
     const toast = (msg) => { status.textContent = tr(msg); };
     const btn = (text, title, fn) => el('button', { type: 'button', text, title, onclick: fn });
-    const check = (text, key, after) => el('label', {}, el('input', { type: 'checkbox', checked: !!opt[key],
+    const check = (text, key, after) => el('label', {}, el('input', { type: 'checkbox', checked: !!opt[key], 'data-key': key,
       onchange: (e) => { opt[key] = e.target.checked; saveOpt(); if (after) after(); } }), text);
     const sizeVal = el('span', { text: `${Math.round(opt.size * 100)}%` });
     const brightVal = el('span', { text: `${Math.round(opt.bright * 100)}%` });
@@ -383,6 +512,13 @@
     const radii = el('input', { type: 'text', value: opt.radii, style: 'width:80px', title: 'Bán kính (m), cách nhau bằng dấu phẩy',
       onchange: (e) => { opt.radii = e.target.value; saveOpt(); applyPoints(); } });
     const isoBtn = btn('Chỉ giữ điểm quanh cuboid', 'Ẩn các điểm ở xa cuboid đang chọn (cách 1 m)', () => toggleIsolate());
+    const groupInfo = el('div', { class: 'mut' });
+    const calibBox = el('textarea', { rows: '6', spellcheck: 'false',
+      placeholder: '{"cam01": {"K": [[fx,0,cx],[0,fy,cy],[0,0,1]], "T": [[r11,r12,r13,tx],[r21,r22,r23,ty],[r31,r32,r33,tz],[0,0,0,1]], "width": 1920, "height": 1080}}' });
+    const calibWrap = el('div', { class: 'g', hidden: true },
+      el('div', { class: 'mut', text: 'Dán hiệu chỉnh camera (JSON), mỗi camera một mục đặt theo tên camera: K là ma trận nội 3×3, T là ma trận 4×4 đổi toạ độ point cloud sang toạ độ camera (x phải, y xuống, z trước). Thêm D nếu ống kính méo, model "fisheye" nếu là mắt cá, width / height là cỡ ảnh lúc hiệu chỉnh.' }),
+      calibBox,
+      el('div', { class: 'r' }, btn('Lưu hiệu chỉnh', '', () => saveCalib()), btn('Đóng', '', () => { calibWrap.hidden = true; })));
     const flyBtn = btn('Chế độ bay (Z)', 'Chuột nhìn, WASD đi, Q/E lên xuống, Shift nhanh, Z/Esc thoát', () => setFly(!fly.on));
     const body = el('div', {},
       sliders, siteNote,
@@ -391,20 +527,29 @@
       check('Khoá chọn khi rê chuột', 'lock'),
       check('Kéo cạnh cuboid ở Top/Side/Front', 'edges'),
       check('Cuboid mới tự đặt xuống đất', 'snapNew'),
+      el('div', { class: 'r' }, check('Chiếu cuboid lên ảnh camera', 'project'),
+        btn('Hiệu chỉnh…', 'Dán hiệu chỉnh camera để chiếu đúng', () => { calibBox.value = LS.get('calib', {})[location.host] || ''; calibWrap.hidden = !calibWrap.hidden; })),
+      calibWrap,
       el('div', { class: 'g' },
-        el('div', { class: 'r' }, btn('↻ 180°', 'Đổi đầu cuboid, giữ khung (Alt+R)', () => rotate(Math.PI)),
+        el('div', { class: 'mut', text: 'Shift + bấm cuboid: thêm / bỏ khỏi nhóm. Xoay, đặt xuống đất, chỉ giữ điểm, copy làm cho cả nhóm.' }),
+        groupInfo,
+        el('div', { class: 'r' }, btn('Chọn hết frame này', '', () => selectAll()), btn('Bỏ nhóm', '', () => clearGroup()))),
+      el('div', { class: 'g' },
+        el('div', { class: 'r' }, el('button', { type: 'button', title: 'Đổi đầu cuboid, giữ khung (Alt+R)', onclick: () => rotate(Math.PI) }, ico('restart'), '180°'),
           btn('+90°', 'Alt+T', () => rotate(Math.PI / 2)), btn('−90°', 'Alt+Shift+T', () => rotate(-Math.PI / 2))),
         check('Xoay cả track (mọi keyframe)', 'allKeys'),
         btn('Đặt cuboid xuống mặt đất', '', () => toGround()),
         btn('Đổi Shape ↔ Track', 'Giữ label, thuộc tính, vị trí; Ctrl+Z để hoàn tác', () => convertType()),
         isoBtn,
-        btn('Copy mọi cuboid sang frame…', '', () => copyCuboids()),
+        btn('Copy các cuboid sang frame…', 'Cả nhóm nếu đã chọn nhóm, không thì mọi cuboid của frame', () => copyCuboids()),
         flyBtn,
         btn('Đặt hướng đầu xe = hướng đang nhìn', 'Xoay Perspective nhìn về phía đầu xe rồi bấm: tô đúng tên camera đang nhìn', () => setFront())),
       status);
-    const minBtn = btn('–', 'Thu nhỏ', () => { saved.min = !saved.min; body.hidden = saved.min; minBtn.textContent = saved.min ? '+' : '–'; LS.set('panel', saved); });
+    const minBtn = el('button', { type: 'button', class: 'ib', title: 'Thu nhỏ',
+      onclick: () => { saved.min = !saved.min; body.hidden = saved.min; minBtn.replaceChildren(saved.min ? ico('max') : ico('min')); LS.set('panel', saved); } });
     const head = el('div', { style: 'display:flex;gap:4px;align-items:center;cursor:move;user-select:none' },
-      el('b', { style: 'flex:1', text: 'Công cụ 3D' }), minBtn, btn('×', 'Ẩn (hiện lại bằng phím tắt, mặc định Alt+M; đổi ở Cài đặt panel)', () => toggle(true)));
+      el('b', { style: 'flex:1', text: 'Công cụ 3D' }), minBtn,
+      el('button', { type: 'button', class: 'ib', title: 'Ẩn (hiện lại bằng phím tắt, mặc định Alt+M; đổi ở Cài đặt panel)', onclick: () => toggle(true) }, ico('x')));
     // 0.9.14: ẩn / hiện như Alt+P của panel: chỉ ẩn bảng, các chức năng (màu điểm, khoá chọn...) vẫn chạy
     const toggle = (hide) => { panel.hidden = hide === undefined ? !panel.hidden : hide; LS.set('hidden', panel.hidden); };
     on(document, 'la3d-toggle', () => toggle());
@@ -413,7 +558,7 @@
     document.body.appendChild(panel);
     cleanups.push(() => { panel.remove(); style.remove(); });
     const saved = LS.get('panel', {});
-    body.hidden = !!saved.min; minBtn.textContent = saved.min ? '+' : '–';
+    body.hidden = !!saved.min; minBtn.replaceChildren(saved.min ? ico('max') : ico('min'));
     panel.hidden = !!LS.get('hidden', false);
     if (saved.left !== undefined) Object.assign(panel.style, { left: `${saved.left}px`, top: `${saved.top}px`, right: 'auto' });
     on(head, 'pointerdown', (e) => {
@@ -432,8 +577,10 @@
 
     // ---- điểm: cỡ, độ sáng, màu, vòng bán kính ----
     const siteControls = () => !!document.querySelector('.cvat-image-adjust-points-trigger');
+    const RING_COLORS = [0x2fbf71, 0xff8a3d, 0xe5484d, 0x8b5cf6];          // xanh lá < cam < đỏ < tím
+    const ringRadii = () => String(opt.radii).split(',').map(Number).filter((r) => r > 0 && r <= 500).sort((a, b) => a - b);
     function rings(points) {
-      const want = opt.rings ? String(opt.radii).split(',').map(Number).filter((r) => r > 0 && r <= 500).sort((a, b) => a - b) : [];
+      const want = opt.rings ? ringRadii() : [];
       const key = want.join(',');
       const old = points.children.filter((c) => c.userData.la3dRing);
       if (old.length && old[0].userData.la3dRing === key) return;
@@ -444,7 +591,7 @@
       const g = groundOf(points);
       const z0 = g ? g(0, 0) : 0;
       const Pts = points.constructor, Geo = points.geometry.constructor, Attr = pos.constructor, Mat = [].concat(points.material)[0].constructor;
-      const colors = [0x2fbf71, 0xff8a3d, 0xe5484d, 0x8b5cf6];          // xanh lá < cam < đỏ < tím
+      const colors = RING_COLORS;
       want.forEach((r, k) => {
         const n = Math.ceil((2 * Math.PI * r) / 0.1);
         const arr = new Float32Array(n * 3);
@@ -486,6 +633,93 @@
         if (!site) m.color.multiplyScalar(opt.bright);
       }
     }
+    // 0.9.16: số mét trên vòng khoảng cách, ở bốn phía của mỗi vòng và ở mọi khung nhìn (Perspective, Top, Side, Front)
+    const ringTags = [];
+    function ringLabels() {
+      const cloud = mainCloud();
+      const want = opt.rings && cloud ? ringRadii() : [];
+      const g = want.length ? groundOf(cloud) : null;
+      const z0 = g ? g(0, 0) : 0;
+      let k = 0;
+      for (const v of want.length ? Object.values(view.views) : []) {
+        const cv = v && v.renderer && v.renderer.domElement, cam = v && v.camera;
+        const box = cv && cam ? cv.getBoundingClientRect() : null;
+        if (!box || !box.width || !box.height) continue;
+        want.forEach((r, i) => {
+          for (const a of [0, 0.5, 1, 1.5]) {
+            const q = new V3(r * Math.cos(a * Math.PI), r * Math.sin(a * Math.PI), z0).applyMatrix4(cloud.matrixWorld).project(cam);
+            if (Math.abs(q.x) > 0.97 || Math.abs(q.y) > 0.97 || q.z < -1 || q.z > 1) continue;
+            const tag = ringTags[k] || (ringTags[k] = document.body.appendChild(el('div', { class: 'la3d-ring' })));
+            tag.hidden = false;
+            tag.textContent = `${r} m`;
+            tag.style.color = '#' + RING_COLORS[Math.min(i, RING_COLORS.length - 1)].toString(16).padStart(6, '0');
+            tag.style.left = `${box.left + (q.x + 1) / 2 * box.width}px`;
+            tag.style.top = `${box.top + (1 - q.y) / 2 * box.height}px`;
+            k++;
+          }
+        });
+      }
+      for (let i = k; i < ringTags.length; i++) ringTags[i].hidden = true;
+    }
+    cleanups.push(() => ringTags.forEach((t) => t.remove()));
+
+    // ---- 0.9.16: nhóm chọn nhiều cuboid (Shift + bấm), tô vàng trong Perspective ----
+    const group = new Set();
+    const marks = new Map();
+    let shiftAt = -1e9, lastActive = null, groupFrame = null;
+    on(window, 'pointerdown', (e) => { if (e.shiftKey && e.target && e.target.tagName === 'CANVAS') shiftAt = performance.now(); }, true);
+    const frameNo = () => { const a = st.getState().annotation; return a && a.player && a.player.frame ? a.player.frame.number : null; };
+    function showGroup() {
+      groupInfo.textContent = group.size ? `${tr(`Nhóm: ${group.size} cuboid`)} · ${[...group].map((x) => `#${x}`).join(' ')}`
+        : tr('Nhóm: chưa có (Shift + bấm cuboid để thêm)');
+    }
+    function selectAll() {
+      for (const s of view.model.objects || []) if (isCuboid(s) && !s.hidden && !s.outside) group.add(s.clientID);
+      showGroup();
+      toast(`Nhóm: ${group.size} cuboid`);
+    }
+    function clearGroup() { group.clear(); showGroup(); }
+    function dropMark(id) { const m = marks.get(id); if (m) { P.scene.remove(m); m.material.dispose(); marks.delete(id); } }
+    function trackGroup() {
+      const f = frameNo();
+      if (f !== groupFrame) { groupFrame = f; if (group.size) clearGroup(); }
+      const id = activeID();
+      if (id !== lastActive) {
+        if (id !== null && performance.now() - shiftAt < 800) {
+          if (!group.size && lastActive !== null && stateOf(lastActive)) group.add(lastActive);
+          if (group.has(id)) group.delete(id); else group.add(id);
+          shiftAt = -1e9;
+          showGroup();
+        }
+        lastActive = id;
+      }
+      for (const gid of [...marks.keys()]) if (!group.has(gid)) dropMark(gid);
+      for (const gid of group) {
+        const obj = view.drawnObjects && view.drawnObjects[gid];
+        const mesh = obj && obj.cuboid && obj.cuboid.perspective;
+        if (!mesh) { dropMark(gid); continue; }
+        let m = marks.get(gid);
+        if (!m) {
+          m = mesh.clone(false);
+          m.name = '';
+          m.userData = { la3dMark: true };
+          m.material = [].concat(mesh.material)[0].clone();
+          Object.assign(m.material, { wireframe: false, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false });
+          if (m.material.color) m.material.color.setHex(0xffd400);
+          m.matrixAutoUpdate = false;
+          m.renderOrder = 999;
+          m.raycast = () => {};                                       // bấm chọn không trúng khung tô
+          P.scene.add(m);
+          marks.set(gid, m);
+        }
+        mesh.updateWorldMatrix(true, false);
+        m.matrix.copy(mesh.matrixWorld);
+        m.matrixWorldNeedsUpdate = true;
+      }
+    }
+    cleanups.push(() => [...marks.keys()].forEach(dropMark));
+    showGroup();
+
     function restorePoints() {
       for (const cloud of clouds()) {
         const m = cloud.material, geo = cloud.geometry, o = m && m.userData.la3d;
@@ -502,47 +736,51 @@
     }
 
     // ---- chỉ giữ điểm quanh cuboid đang chọn ----
-    let isolated = null, isolatedKey = '';
+    let isolated = null, isolatedKey = '';                    // danh sách id cuboid (0.9.16: cả nhóm)
     function updateIsolation() {
       const cloud = mainCloud();
       if (!cloud) return;
-      const obj = isolated === null ? null : view.drawnObjects && view.drawnObjects[isolated];
-      const mesh = obj && obj.cuboid && obj.cuboid.perspective;
-      if (!mesh) { if (cloud.geometry.index) cloud.geometry.setIndex(null); isolatedKey = ''; return; }
-      const key = cloud.geometry.uuid + mesh.matrixWorld.elements.join();
+      const meshes = (isolated || []).map((id) => { const obj = view.drawnObjects && view.drawnObjects[id]; return obj && obj.cuboid && obj.cuboid.perspective; }).filter(Boolean);
+      if (!meshes.length) { if (cloud.geometry.index) cloud.geometry.setIndex(null); isolatedKey = ''; return; }
+      const key = cloud.geometry.uuid + meshes.map((m) => m.matrixWorld.elements.join()).join(';');
       if (key === isolatedKey && cloud.geometry.index) return;
       isolatedKey = key;
-      const inv = mesh.matrixWorld.clone().invert().multiply(cloud.matrixWorld);
-      const lim = [0.5 + 1 / mesh.scale.x, 0.5 + 1 / mesh.scale.y, 0.5 + 1 / mesh.scale.z];
+      const boxes = meshes.map((mesh) => ({ inv: mesh.matrixWorld.clone().invert().multiply(cloud.matrixWorld),
+        lim: [0.5 + 1 / mesh.scale.x, 0.5 + 1 / mesh.scale.y, 0.5 + 1 / mesh.scale.z] }));
       const pos = cloud.geometry.getAttribute('position');
       const v = new V3();
       const idx = [];
       for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i).applyMatrix4(inv);
-        if (Math.abs(v.x) <= lim[0] && Math.abs(v.y) <= lim[1] && Math.abs(v.z) <= lim[2]) idx.push(i);
+        for (const { inv, lim } of boxes) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(inv);
+          if (Math.abs(v.x) <= lim[0] && Math.abs(v.y) <= lim[1] && Math.abs(v.z) <= lim[2]) { idx.push(i); break; }
+        }
       }
       cloud.geometry.setIndex(idx);
     }
     function toggleIsolate() {
       if (isolated !== null) { isolated = null; isoBtn.textContent = tr('Chỉ giữ điểm quanh cuboid'); toast('Hiện tất cả điểm'); return; }
-      const id = activeID();
-      if (id === null) { toast('Chưa chọn cuboid.'); return; }
-      isolated = id;
+      const ids = group.size ? [...group] : [activeID()].filter((x) => x !== null);
+      if (!ids.length) { toast('Chưa chọn cuboid.'); return; }
+      isolated = ids;
       isoBtn.textContent = tr('Hiện tất cả điểm');
-      toast(`Chỉ giữ điểm quanh cuboid #${id}`);
+      toast(ids.length === 1 ? `Chỉ giữ điểm quanh cuboid #${ids[0]}` : `Chỉ giữ điểm quanh ${ids.length} cuboid`);
     }
 
     // ---- đặt cuboid xuống đất ----
     function toGround() {
-      const id = activeID();
-      const state = id === null ? null : stateOf(id);
+      const ids = group.size ? [...group] : [activeID()].filter((x) => x !== null);
+      const states = ids.map(stateOf).filter((s) => s && !s.lock);
       const g = groundOf(mainCloud());
-      if (!state) { toast('Chưa chọn cuboid.'); return; }
+      if (!states.length) { toast('Chưa chọn cuboid.'); return; }
       if (!g) { toast('Không tìm thấy mặt đất.'); return; }
-      const pts = [...state.points];
-      pts[2] = g(pts[0], pts[1]) + pts[8] / 2;
-      edit(state, pts);
-      toast(`Đã đặt cuboid #${id} xuống đất (z = ${pts[2].toFixed(2)})`);
+      for (const state of states) {
+        const pts = [...state.points];
+        pts[2] = g(pts[0], pts[1]) + pts[8] / 2;
+        edit(state, pts);
+        if (states.length === 1) toast(`Đã đặt cuboid #${state.clientID} xuống đất (z = ${pts[2].toFixed(2)})`);
+      }
+      if (states.length > 1) toast(`Đã đặt ${states.length} cuboid xuống đất`);
     }
     // cuboid mới vẽ: tự đặt đáy xuống mặt đất (cả khung nháp lúc đang vẽ)
     const snapNew = (event) => {
@@ -598,17 +836,37 @@
       }
       return keys;
     }
-    async function guarded(fn) {
+    async function guarded(fn, many) {
       const c = ctx();
       if (busy) return;
       if (!c.job || c.frame == null) { toast('Chưa vào job 3D'); return; }
-      if (!isCuboid(c.state)) { toast('Chưa chọn cuboid: bấm vào cuboid (hoặc chọn ở danh sách bên phải)'); return; }
-      if (c.state.lock) { toast('Cuboid đang khoá (lock): mở khoá rồi làm lại'); return; }
+      const states = (st.getState().annotation.annotations || {}).states || [];
+      const picked = many && group.size ? [...group].map((id) => states.find((x) => x.clientID === id)).filter(isCuboid) : [];
+      c.list = picked.length ? picked.filter((x) => !x.lock) : [c.state];
+      if (!picked.length && !isCuboid(c.state)) { toast('Chưa chọn cuboid: bấm vào cuboid (hoặc chọn ở danh sách bên phải)'); return; }
+      if (!c.list.length || (!picked.length && c.state.lock)) { toast('Cuboid đang khoá (lock): mở khoá rồi làm lại'); return; }
+      c.state = c.list[0];
       busy = true;
       try { await fn(c); } catch (err) { console.error('[Label Assist 3D]', err); toast(`Lỗi: ${err.message}`); } finally { busy = false; }
     }
     const rotate = (delta) => guarded(async (c) => {
       const label = delta > 3 ? '180°' : delta > 0 ? '+90°' : '−90°';
+      if (c.list.length > 1) {
+        let n = 0;
+        for (const s0 of c.list) {
+          const keys = isTrack(s0) && opt.allKeys ? await keyframesOf(c.job, s0.clientID, c.frame) : null;
+          const list = keys || [((await c.job.annotations.get(c.frame, false, [])) || []).find((x) => x.clientID === s0.clientID)].filter(Boolean);
+          for (const s of list) {
+            if (s.outside || s.lock) continue;
+            s.points = rotated(s.points, delta, !keys);
+            await s.save();
+          }
+          n += list.length ? 1 : 0;
+        }
+        await refresh(c);
+        toast(`Đã xoay ${label} cho ${n} cuboid. Ctrl+Z để hoàn tác (mỗi cuboid một lần)`);
+        return;
+      }
       const id = c.state.clientID;
       if (isTrack(c.state) && opt.allKeys) {
         const keys = await keyframesOf(c.job, id, c.frame);
@@ -631,7 +889,7 @@
         await refresh(c);
         toast(`Đã xoay ${label}. Ctrl+Z để hoàn tác`);
       }
-    });
+    }, true);
     // tạo object mới TRƯỚC, xoá object cũ SAU: lỗi giữa chừng không mất dữ liệu
     const convertType = () => guarded(async (c) => {
       const f = c.frame, oldId = c.state.clientID, toTrack = !isTrack(c.state);
@@ -655,7 +913,7 @@
       const ann = st.getState().annotation;
       const job = ann.job.instance;
       const from = ann.player.frame.number;
-      const cuboids = ann.annotations.states.filter((s) => s.shapeType === 'cuboid' && !s.outside);
+      const cuboids = ann.annotations.states.filter((s) => s.shapeType === 'cuboid' && !s.outside && (!group.size || group.has(s.clientID)));
       if (!cuboids.length) { toast('Frame này không có cuboid.'); return; }
       const to = Number(prompt(tr(`Copy ${cuboids.length} cuboid từ frame ${from} sang frame:`), String(from + 1)));
       if (!Number.isInteger(to) || to === from || !ann.job.frameNumbers.includes(to)) { toast('Frame đích không hợp lệ.'); return; }
@@ -794,6 +1052,84 @@
       cleanups.push(() => { finish(false); ctl.abort(); for (const cv of cursors.keys()) setCursor(cv, null); });
     })();
 
+    // ---- 0.9.16: chiếu cuboid lên ảnh camera (cần hiệu chỉnh) ----
+    let calib = parseCalib(LS.get('calib', {})[location.host] || '');
+    let calibRev = 0, projAt = 0;
+    const projCanvases = new Map();                          // ảnh camera trên trang -> canvas vẽ đè
+    function saveCalib() {
+      const got = parseCalib(calibBox.value);
+      if (got.error) { toast(`Hiệu chỉnh lỗi: ${got.error}`); return; }
+      const all = LS.get('calib', {});
+      all[location.host] = calibBox.value.trim();
+      LS.set('calib', all);
+      calib = got; calibRev++;
+      const names = Object.keys(got.cams);
+      if (names.length && !opt.project) { opt.project = true; saveOpt(); const box = panel.querySelector('input[data-key=project]'); if (box) box.checked = true; }
+      toast(names.length ? `Đã lưu hiệu chỉnh ${names.length} camera: ${names.join(', ')}` : 'Đã xoá hiệu chỉnh camera.');
+    }
+    function contextImages() {
+      return [...document.querySelectorAll('.cvat-context-image-header')].map((hd) => {
+        const wrap = hd.closest('.cvat-context-image-wrapper') || hd.parentElement;
+        const img = wrap && [...wrap.querySelectorAll('canvas, img')].find((x) => !x.classList.contains('la3d-proj'));
+        return img ? { name: String(hd.textContent || '').toLowerCase(), img } : null;
+      }).filter(Boolean);
+    }
+    function calibFor(name) {
+      let best = null;
+      for (const k of Object.keys(calib.cams)) if (name.includes(k) && (!best || k.length > best.length)) best = k;
+      return best ? calib.cams[best] : null;
+    }
+    function updateProjection() {
+      const now = performance.now();
+      if (now - projAt < 150) return;
+      projAt = now;
+      const imgs = opt.project ? contextImages() : [];
+      const live = new Set(imgs.map((x) => x.img));
+      for (const [img, cv] of projCanvases) if (!live.has(img) || !document.contains(img)) { cv.remove(); projCanvases.delete(img); }
+      if (!imgs.length) return;
+      const ann = st.getState().annotation;
+      const states = ((ann.annotations && ann.annotations.states) || []).filter((s) => isCuboid(s) && !s.outside && !s.hidden);
+      const act = activeID();
+      const sig = states.map((s) => `${s.clientID}:${s.color}:${s.points.slice(0, 9).map((v) => (+v).toFixed(3)).join(',')}`).join(';')
+        + `|${act}|${[...group].join(',')}|${calibRev}`;
+      for (const { name, img } of imgs) {
+        const cam = calibFor(name);
+        let cv = projCanvases.get(img);
+        if (!cam) { if (cv) { cv.remove(); projCanvases.delete(img); } continue; }
+        if (!cv) { cv = document.body.appendChild(el('canvas', { class: 'la3d-proj' })); projCanvases.set(img, cv); }
+        const r = img.getBoundingClientRect();
+        const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height;
+        const key = `${sig}|${r.left},${r.top},${r.width},${r.height}|${nw}x${nh}`;
+        if (cv.dataset.key === key) continue;
+        cv.dataset.key = key;
+        Object.assign(cv.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+        const dpr = window.devicePixelRatio || 1;
+        cv.width = Math.max(1, Math.round(r.width * dpr));
+        cv.height = Math.max(1, Math.round(r.height * dpr));
+        const g = cv.getContext('2d');
+        if (!g || !nw || !nh || !r.width || !r.height) continue;
+        g.clearRect(0, 0, cv.width, cv.height);
+        // ảnh trên trang: kéo giãn hết khung, hoặc vừa khung giữ tỉ lệ (object-fit: contain)
+        let sx = r.width / nw, sy = r.height / nh, ox = 0, oy = 0;
+        if (getComputedStyle(img).objectFit === 'contain') { const k = Math.min(sx, sy); ox = (r.width - nw * k) / 2; oy = (r.height - nh * k) / 2; sx = sy = k; }
+        const kx = cam.w ? nw / cam.w : 1, ky = cam.h ? nh / cam.h : 1;      // ảnh trên trang có thể đã thu nhỏ
+        const toScreen = (q) => [(ox + q[0] * kx * sx) * dpr, (oy + q[1] * ky * sy) * dpr];
+        g.lineCap = 'round';
+        for (const s of states) {
+          const C = corners(s.points.map(Number));
+          const inGroup = group.has(s.clientID);
+          g.strokeStyle = inGroup ? '#ffd400' : (s.color || '#2b66f7');
+          g.lineWidth = (inGroup || s.clientID === act ? 2.5 : 1.5) * dpr;
+          g.setLineDash([]);
+          for (const [i, j] of EDGES) strokeEdge(g, cam, C[i], C[j], toScreen);
+          g.setLineDash([4 * dpr, 3 * dpr]);                // dấu X ở mặt trước (đầu cuboid, phía +x)
+          strokeEdge(g, cam, C[1], C[7], toScreen);
+          strokeEdge(g, cam, C[3], C[5], toScreen);
+        }
+      }
+    }
+    cleanups.push(() => { projCanvases.forEach((cv) => cv.remove()); projCanvases.clear(); });
+
     // ---- tô tên camera đang nhìn ----
     // hướng camera (độ) so với đầu xe, +90 = trái. Hai kiểu tên: cam01… và CAM_* (kiểu nuScenes)
     const CAMERAS = { cam01: 0, cam03: 5, cam06: 60, cam07: -60, cam05: 135, cam08: -135, cam09: 180,
@@ -890,6 +1226,10 @@
       updateIsolation();
       updateHighlight();
       updateFly();
+      // 0.9.16: phần mới chạy riêng: lỗi ở một phần (trang đổi cấu trúc) không làm dừng các công cụ khác
+      for (const fn of [trackGroup, ringLabels, updateProjection]) {
+        try { fn(); } catch (err) { if (!fn.failed) { fn.failed = true; console.error('[Label Assist 3D]', err); } }
+      }
       raf = requestAnimationFrame(loop);
     }());
     cleanups.push(() => cancelAnimationFrame(raf));
@@ -916,4 +1256,5 @@
     }
   }, 1000);
   window.__la3dRotated = rotated;      // để test kiểm hàm xoay
+  window.__la3dProject = { parseCalib, camPoint, corners, EDGES };
 }());

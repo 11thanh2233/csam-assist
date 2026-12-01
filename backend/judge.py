@@ -238,6 +238,10 @@ def build_request(image: np.ndarray, proposals: list[dict], cfgs: list[dict], pr
     lines = ["TASK LABELS:"] + _schema_lines([c for c in cfgs if c.get("shape") != "tag"], profile, present)
     if profile.get("exclude"):
         lines.append("GUIDELINE SAYS DO NOT ANNOTATE: " + "; ".join(profile["exclude"]))
+    for r in profile.get("exclude_when") or []:
+        if isinstance(r, dict) and r.get("labels") and r.get("inside"):
+            lines.append(f"GUIDELINE SAYS DO NOT ANNOTATE {', '.join(map(str, r['labels']))} INSIDE {' / '.join(map(str, r['inside']))}"
+                         + (f" ({r['note']})" if r.get("note") else ""))
     if profile.get("guide_notes"):
         lines += ["", "GUIDELINE NOTES:", profile["guide_notes"][:6000]]
     road = " ".join(norm(c["name"]) for c in cfgs if c.get("enabled"))

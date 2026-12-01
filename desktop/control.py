@@ -273,6 +273,7 @@ class ControlApi:
         self._installer = Installer(comps)
         self._updater = U.Updater(paths.downloads / "update")
         self._update_info: dict = self._settings.data.get("update_cache") or {}
+        self._update_checked = False           # 0.9.16: kiểm một lần mỗi lần mở app, sau đó tối đa một lần mỗi ngày
         self._pick_folder: Optional[Callable[[], Optional[str]]] = None
         self._pick_file: Optional[Callable[[bool, str], Optional[str]]] = None      # (lưu?, tên gợi ý) -> đường dẫn
         self._pick_onnx_file: Optional[Callable[[], Optional[str]]] = None           # 0.9.7: hộp chọn file .onnx
@@ -352,8 +353,10 @@ class ControlApi:
     # ------------------------------------------------------------ cập nhật ---
     def check_update(self, force=False):
         st = self._settings.data
-        if not force and (not st.get("auto_update_check") or not U.due(st.get("last_update_check", 0))):
+        if not force and (not st.get("auto_update_check")
+                          or (self._update_checked and not U.due(st.get("last_update_check", 0)))):
             return self._update_view()
+        self._update_checked = True
         try:
             info = U.check(__version__)
             info["checked"] = time.strftime("%Y-%m-%d %H:%M")

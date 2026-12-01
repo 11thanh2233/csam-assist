@@ -27,6 +27,8 @@ colors:
   night-navy: "#0e1a36"
   night-navy-raised: "#1d2d55"
   night-navy-muted: "#a9b5cf"
+  night-hairline: "#2a3c66"
+  night-field: "#0b1530"
 typography:
   body:
     fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
@@ -176,9 +178,24 @@ Bảng màu "giấy trắng + mực xanh than + một bút xanh", cộng bộ m�
 - **Needs Gold** (#d9a400) trên **Needs Gold Wash** (#fff6dc), viền **Flag Gold Line** (#e3b341), chữ **Flag Gold Ink**
   (#6b4b00): ô thuộc tính "cần xem", chip cờ của đề xuất, câu hỏi guideline chưa trả lời.
 
-### Night (chỉ desktop)
+### Night (desktop và bảng Công cụ 3D)
 - **Night Navy** (#0e1a36): cột trái của app desktop và trình cài. **Night Navy Raised** (#1d2d55): mục đang chọn,
   ô chọn trong cột trái. **Night Navy Muted** (#a9b5cf): chữ phụ trong cột trái.
+- Bảng **Công cụ 3D** (`userscript/tools-3d.user.js`, 0.9.16) nằm trên canvas 3D tối nên dùng bộ Night: nền Night Navy,
+  nút Night Navy Raised viền **Night Hairline** (#2a3c66), ô nhập nền **Night Field** (#0b1530), nhấn và vòng focus
+  Review Blue Night, chữ phụ Night Navy Muted, bo 8 px (nút, ô nhập) / 12 px (khung bảng). Icon lấy từ bộ chung.
+
+### Màu dữ liệu trên ảnh (không phải màu giao diện)
+Vẽ đè lên ảnh / point cloud nên phải nổi trên mọi nền ảnh; không dùng cho chữ hay nút của panel.
+- **Màu label** (`PALETTE`, 10 màu dễ phân biệt): #e6194b, #3cb44b, #4363d8, #f58231, #911eb4, #42d4f4, #f032e6,
+  #bfef45, #469990, #9a6324; một số label đường cố định màu (pedestrian #e6194b, two wheels #3cb44b, barrier #f032e6).
+- **Skeleton trái / phải / giữa** (`SIDE_COLORS`): #e8473c / #2e6fd6 / #f2c12e.
+- **Trên canvas:** nhãn đã có #9aa3b2 (nét đứt, mờ); đề xuất đang rê #ffb000; Claude tìm thêm #b14cff; lỗi / cảnh báo
+  kiểm tra #d92d20 / #f79009; điểm đạt / trượt #12b76a / #f04438.
+- **Bản đồ nhìn từ trên (BEV):** nền #11151c, lưới #2a3140, xe tự lái #ffd166.
+- **Vòng khoảng cách 3D** (vòng và số mét): #2fbf71 < #ff8a3d < #e5484d < #8b5cf6 (gần → xa). Nhóm cuboid đang chọn
+  và khung chiếu của nhóm trên ảnh camera: #ffd400; khung chiếu của cuboid khác theo màu label của trang gán nhãn.
+- **Tương phản cao** (`cfg.highContrast`): nền đen, chữ trắng, nhấn #ffd400.
 
 ### Named Rules
 **The One Pen Rule.** Chỉ Review Blue được dùng làm màu hành động. Mỗi vùng có nhiều nhất một nút đặc màu xanh; các nút
@@ -247,7 +264,8 @@ phẳng.
 ## Shapes
 
 Bo vừa phải, nhất quán: 8 px cho nút, ô nhập, mục danh sách; 10 px cho khối mục thu gọn, ô trống, hộp thoại, chip; 12 px
-cho khung panel và thẻ desktop; 999 px cho pill; 2 px cho ô màu label, 4 px cho `kbd`. Viền
+cho khung panel, bảng Công cụ 3D và thẻ desktop; 999 px cho pill (công tắc 9 px, chip trạng thái 11 px là nửa chiều cao);
+2 px cho ô màu label, 4 px cho `kbd` và chấm tròn nhỏ; 6 px cho nhãn số mét trên canvas 3D. Viền
 luôn đủ 4 cạnh, 1 px; không dùng vạch màu một bên hộp. Ô trống dùng viền đứt.
 
 ## Components
@@ -293,7 +311,8 @@ Gọn và chắc: viền mảnh, bo nhẹ, phản hồi bằng đổi màu viề
   vòng số 22 px (xong: nền Review Blue Night).
 
 ### Icons
-Một bộ 64 icon (`docs/design/icons.json` → `scripts/icons_build.py`, trang tra cứu `docs/design/icons.html`): lưới 24 px,
+Một bộ 64 icon (`docs/design/icons.json` → `scripts/icons_build.py`, trang tra cứu `docs/design/icons.html`; bảng Công cụ
+3D chỉ nhận những icon nó dùng): lưới 24 px,
 nét 1.8 px, đầu / góc bo tròn, không tô, màu theo chữ (`currentColor`). Cỡ 18 px trong tab và nút lớn, 15 px trong nút
 nhỏ, 12 px cạnh chữ (dấu nguồn, cờ, tag).
 

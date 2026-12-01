@@ -130,7 +130,7 @@ class DesktopApp:
             log.exception("Chuẩn bị dữ liệu lỗi")
         if not self.setup_mode:
             try:
-                self.api.check_update()          # tối đa một lần mỗi ngày, tắt được trong bảng điều khiển
+                self.api.check_update()          # mỗi lần mở app (và mỗi ngày nếu để mở lâu), tắt được trong bảng điều khiển
             except Exception:  # noqa: BLE001
                 log.exception("Kiểm bản mới lỗi")
 

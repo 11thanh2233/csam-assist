@@ -27,9 +27,9 @@ Mức: **Cao** = làm chậm mọi frame · **Vừa** = gặp thường xuyên �
 
 | Vấn đề | Mức | Lý do để sau |
 |---|---|---|
-| Ô thuộc tính "cần xem" vẫn vàng nhiều khi tool chưa đo được (đã bỏ chip lặp, còn ô vàng) | Vừa | Cần xem trên job thật sau khi phần đo / học 0.9.15 chạy; có thể chỉ tô vàng ô bị đánh dấu cần xem, không tô ô tool chưa điền |
+| ~~Ô thuộc tính "cần xem" vẫn vàng nhiều khi tool chưa đo được~~ | Vừa | **Sửa 0.9.16:** vàng chỉ cho ô tool đánh dấu cần xem; ô tool chưa điền viền nét đứt |
 | Tab "Guideline", "Label" trộn tiếng Anh trong bản tiếng Việt | Thấp | Là thuật ngữ người dùng đã quen trên CVAT; đổi cần hỏi người dùng |
-| Bảng Công cụ 3D (`userscript/tools-3d.user.js`) vẫn dùng ký tự (↻, –, ×) và kiểu riêng | Vừa | Ngoài phạm vi lượt này (panel + bảng điều khiển) |
+| ~~Bảng Công cụ 3D (`userscript/tools-3d.user.js`) vẫn dùng ký tự (↻, –, ×) và kiểu riêng~~ | Vừa | **Sửa 0.9.16:** icon bộ chung, màu bộ Night của DESIGN.md |
 | Bộ lọc Ngưỡng + chip label luôn mở phía trên danh sách | Thấp | Hay dùng khi nhiều đề xuất; có thể gập khi ít hơn 6 đề xuất |
 | Ảnh hướng dẫn `docs/images/guide/*.png` chụp giao diện cũ (còn tên "SAM3 Label Assist") | Thấp | Chụp lại bằng trang xem trước khi phát hành |
 

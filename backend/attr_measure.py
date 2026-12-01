@@ -386,7 +386,9 @@ def _seat(values: list[str], label: str, box: list[float], image: np.ndarray, fi
         return None, "không có model để tìm vô lăng", True
     if wheel.any():
         wx = float(np.nonzero(wheel)[1].mean()) / w
-        same = (cx < 0.5) == (wx < 0.5)
+        # 0.9.16: vô lăng nằm trong bề ngang hộp người = người đó ngồi sau vô lăng (hộp tài xế to, lấn qua giữa ảnh
+        # thì so nửa ảnh hay sai); không chồng thì mới so cùng nửa ảnh
+        same = box[0] <= wx * w <= box[2] or (cx < 0.5) == (wx < 0.5)
         if bh >= 0.45 or box[3] >= 0.9 * h:
             if same and not child:
                 return _seat_pick(values, "driver"), "hàng trước, cùng phía vô lăng", False
@@ -397,6 +399,38 @@ def _seat(values: list[str], label: str, box: list[float], image: np.ndarray, fi
         side = "middle" if 0.4 <= cx <= 0.6 else ("right" if cx < 0.5 else "left")   # nhìn từ trước ra sau: trái ảnh = phải xe
         return _seat_pick(values, "rear", side), "không thấy vô lăng: coi là camera nhìn ra hàng ghế sau", True
     return None, "không thấy vô lăng nên không biết ghế lái ở phía nào", True
+
+
+def _one_driver(proposals: list[dict], by_id: dict, finder: _Finder, width: int) -> None:
+    """Một xe chỉ có một tài xế: nhiều người cùng được đo là ghế lái thì giữ người gần vô lăng nhất, người kia đổi
+    sang ghế phụ và đánh dấu cần xem. Không đụng giá trị học từ ví dụ bạn đã chốt."""
+    cands = []
+    for p in proposals:
+        cfg = by_id.get(p.get("label_id")) or {}
+        for a in cfg.get("label_attributes") or []:
+            values = [str(v) for v in a.get("values") or []]
+            key = norm(a["name"])
+            if (p.get("attr_kind") or {}).get(key) != "seat" or (p.get("attr_how") or {}).get(key) != "measured":
+                continue
+            if _seat_pick([str((p.get("attributes") or {}).get(key, ""))], "driver"):
+                cands.append((p, a["name"], key, values))
+    if len(cands) < 2:
+        return
+    wheel = finder.mask("steering wheel")
+    if wheel is None or not wheel.any():
+        return
+    wx = float(np.nonzero(wheel)[1].mean())
+    cands.sort(key=lambda c: abs((c[0]["bbox"][0] + c[0]["bbox"][2]) / 2 - wx))
+    for p, name, key, values in cands[1:]:
+        other = _seat_pick(values, "passenger")
+        if other is None:
+            continue
+        p["attributes"][key] = other
+        (p.setdefault("auto_attributes", {}))[key] = other
+        if name not in p.setdefault("review_attributes", []):
+            p["review_attributes"].append(name)
+        add_flag(p.setdefault("flags", []), "ATTRIBUTE_CHECK",
+                 f"{name} = {other}: người khác ngồi gần vô lăng hơn nên người này không phải tài xế.")
 
 
 def _allowed(label: str, kind: str, value: str) -> bool:
@@ -525,25 +559,42 @@ def _box_mask(shape, box) -> np.ndarray:
     return m
 
 
+def _overlap(inner: list[float], outer: list[float]) -> float:
+    """Phần diện tích của hộp inner nằm trong hộp outer (0..1)."""
+    w = min(inner[2], outer[2]) - max(inner[0], outer[0])
+    h = min(inner[3], outer[3]) - max(inner[1], outer[1])
+    area = max((inner[2] - inner[0]) * (inner[3] - inner[1]), 1e-6)
+    return max(w, 0) * max(h, 0) / area
+
+
+def _whose_value(values: list[str], seat: str) -> Optional[str]:
+    role = "driver" if _seat_pick([seat], "driver") else "passenger" if _seat_pick([seat], "passenger") else "rear"
+    return _seat_pick(values, role) or (_seat_pick(values, "passenger") if role == "rear" else None)
+
+
 def _whose(values, p, proposals, by_id):
-    """Tay của ai: người có hộp chứa bàn tay (nhỏ nhất nếu nhiều hộp chồng nhau) -> ghế của người đó."""
+    """Tay của ai: người có hộp chứa bàn tay -> ghế của người đó. Hai hộp người chồng nhau (tài xế và ghế phụ):
+    lấy hộp chứa nhiều phần bàn tay nhất, bằng nhau thì hộp nhỏ hơn. Ghi attr_link để panel đổi theo khi bạn sửa
+    ghế của người đó."""
     hand = p["bbox"]
     people = [q for q in proposals if q is not p and q.get("bbox") and _inside(hand, q["bbox"], 0.1)
               and any(w in norm(q.get("label_name") or "") for w in OCCUPANT)
               and not any(w in norm(q.get("label_name") or "") for w in ("seat", "hand", "face"))]
     if not people:
         return None, "không thấy hộp người chứa bàn tay này", True
-    q = min(people, key=lambda q: (q["bbox"][2] - q["bbox"][0]) * (q["bbox"][3] - q["bbox"][1]))
+    q = min(people, key=lambda q: (-round(_overlap(hand, q["bbox"]), 2),
+                                   (q["bbox"][2] - q["bbox"][0]) * (q["bbox"][3] - q["bbox"][1])))
     qcfg = by_id.get(q.get("label_id")) or {}
     for a in qcfg.get("label_attributes") or []:
-        if kind_of(qcfg.get("name") or "", a["name"], [str(v) for v in a.get("values") or []]) != "seat":
+        seat_values = [str(v) for v in a.get("values") or []]
+        if kind_of(qcfg.get("name") or "", a["name"], seat_values) != "seat":
             continue
         seat = (q.get("attributes") or {}).get(norm(a["name"]))
         if not seat:
             break
-        role = "driver" if _seat_pick([seat], "driver") else "passenger" if _seat_pick([seat], "passenger") else "rear"
-        value = _seat_pick(values, role) or (_seat_pick(values, "passenger") if role == "rear" else None)
-        return value, f"bàn tay nằm trong hộp {q.get('label_name')} ({seat})", a["name"] in (q.get("review_attributes") or [])
+        p["_link"] = {"id": q.get("id"), "bbox": q["bbox"], "seat": norm(a["name"]),
+                      "map": {v: m for v in seat_values for m in [_whose_value(values, v)] if m is not None}}
+        return _whose_value(values, seat), f"bàn tay nằm trong hộp {q.get('label_name')} ({seat})",             a["name"] in (q.get("review_attributes") or [])
     name = norm(q.get("label_name") or "")
     role = "driver" if "driver" in name else "passenger" if "passenger" in name else None
     return (_seat_pick(values, role), f"bàn tay nằm trong hộp {q.get('label_name')}", False) if role else \
@@ -615,6 +666,8 @@ def measure(proposals: list[dict], image: np.ndarray, cfgs: list[dict], engine=N
     lms: dict[int, Optional[np.ndarray]] = {}
     filled = 0
     for phase in (0, 1):                      # 'whose' cần ghế của người đã đo ở lượt đầu
+        if phase == 1:
+            _one_driver(proposals, by_id, finder, image.shape[1])
         for idx, p in enumerate(proposals):
             cfg = by_id.get(p.get("label_id")) or {}
             box = p.get("bbox")
@@ -670,6 +723,9 @@ def measure(proposals: list[dict], image: np.ndarray, cfgs: list[dict], engine=N
                 elif kind == "whose":
                     feat = _geom(box, image.shape)
                     value, note, unsure = _whose(values, p, proposals, by_id)
+                    link = p.pop("_link", None)
+                    if link:
+                        p.setdefault("attr_link", {})[key] = dict(link, name=name)
                 elif kind == "seatbelt":
                     value, note, unsure, feat = _belt(values, p, proposals, image, finder, body_model)
                 elif kind == "gaze":

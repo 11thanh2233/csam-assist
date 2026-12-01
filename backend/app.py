@@ -772,6 +772,7 @@ def resolve(req: ResolveReq) -> dict:
         "skeletons": [{"name": e["name"], "points": len(e.get("keypoints") or [])} for e in profile["labels"]
                       if profile.get("mode") in ("keypoints", "mixed") and e.get("shape") == "skeleton"],
         "project_profile": bool(profile.get("auto_project")),
+        "exclude_when": pipeline._clean_rules(profile.get("exclude_when")),     # 0.9.16: luật không gán, sửa ở tab Guideline
         "checklist": len(profile.get("checklist") or []),
         "track": {
             "profile_id": track_profile["id"],
@@ -813,6 +814,9 @@ def propose(req: ProposeReq) -> dict:
     # bạn đã chốt giống vật này (cùng camera)
     result["camera_key"] = cam = attr_measure.camera_key(image, req.filename)
     attr_measure.measure(result["proposals"], image, cfgs, rt.engine, state, rt.face, learned=_learned(profile, cam), body=rt.body)
+    # 0.9.16: luật "không gán" đọc từ guideline của project (vd không gán person / hand cho em bé trong nôi)
+    if pipeline.guideline_exclusions(result["proposals"], profile.get("exclude_when"), rt.engine, state, image.shape[:2]):
+        result.setdefault("warnings", []).append("Có đề xuất bị bỏ tick theo luật không gán của guideline (cờ Guideline).")
     if req.quality in REID_QUALITY and profile.get("mode") != "keypoints":
         # 0.9.6: hộp bàn tay có thuộc tính trái / phải: điền theo pose toàn thân (Claude xem sau vẫn sửa được)
         keypoints.hand_sides(rt.engine, state, image, result["proposals"], cfgs, rt.wholebody, result.setdefault("warnings", []))
@@ -889,6 +893,7 @@ def attributes_review(req: AttrReviewReq) -> dict:
         diff = [{"name": names.get(k, k), "old": before.get(k), "new": v, "unsure": names.get(k, k) in (p.get("review_attributes") or []),
                  "source": (p.get("llm_attributes") or {}).get(names.get(k, k)) and "Claude" or (p.get("attr_source") or {}).get(k),
                  "how": "llm" if (p.get("llm_attributes") or {}).get(names.get(k, k)) else (p.get("attr_how") or {}).get(k)}
+                | ({"link": p["attr_link"][k]} if k in (p.get("attr_link") or {}) else {})   # 0.9.16: tay đi theo ghế
                 for k, v in p["attributes"].items() if before.get(k) != v]
         if diff:
             changes.append({"id": p["id"], "label_id": p["label_id"], "label_name": p["label_name"], "bbox": p["bbox"], "attrs": diff,
@@ -2389,6 +2394,7 @@ def project_profile_preview(req: ProjectProfileReq) -> dict:
         built["warnings"].append(f"Guideline có {len(extra)} label task chưa có ({', '.join(extra[:8])}). "
                                  "Thêm vào task bằng nút 'Thêm label còn thiếu' sau khi lưu.")
     return {"profile": profile, "rows": built["rows"], "warnings": built["warnings"], "notes": notes,
+            "exclude_hints": built.get("exclude_hints") or [],
             "guideline": {"id": analysis.get("id", ""), "title": analysis.get("title", ""), "file": req.filename,
                           "checklist": len(analysis.get("checklist") or []), "issue_types": len(analysis.get("issue_types") or [])}
             if analysis else None,
@@ -2425,6 +2431,32 @@ def project_profile_save(req: ProjectProfileSaveReq) -> dict:
     path.write_text(header + yaml.safe_dump(profile, allow_unicode=True, sort_keys=False, width=140), encoding="utf-8")
     rt.store.reload()
     return {"profile_id": pid, "file": str(path)}
+
+
+class ExcludeRulesReq(BaseModel):
+    project_id: Optional[int] = None
+    task_id: Optional[int] = None
+    rules: list[dict] = []
+
+
+@app.post("/profile/project/exclude", dependencies=[Depends(require_key)])
+def project_profile_exclude(req: ExcludeRulesReq) -> dict:
+    """0.9.16: sửa luật "không gán" của profile project đang dùng (không phải tạo lại cả profile)."""
+    from pathlib import Path
+
+    import yaml
+
+    own = rt.store.for_project(req.project_id, req.task_id)
+    path = Path(own.get("_path") or "") if own else None
+    if not own or not path or not path.is_file():
+        raise HTTPException(status_code=404, detail="Project này chưa có profile riêng. Tạo profile ở tab Guideline trước.")
+    text = path.read_text(encoding="utf-8")
+    header = "".join(line + "\n" for line in text.splitlines() if line.startswith("#"))
+    data = yaml.safe_load(text) or {}
+    data["exclude_when"] = pipeline._clean_rules(req.rules)
+    path.write_text(header + yaml.safe_dump(data, allow_unicode=True, sort_keys=False, width=140), encoding="utf-8")
+    rt.store.reload()
+    return {"profile_id": data.get("id"), "exclude_when": data["exclude_when"]}
 
 
 @app.post("/profile/project/current", dependencies=[Depends(require_key)])

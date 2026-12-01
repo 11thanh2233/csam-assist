@@ -83,7 +83,8 @@ async function scenario(frameBytes) {
       { id: 1, frame: 2, label_id: 1, type: 'rectangle', points: [12, 10, 60, 60] }, { id: 2, frame: 2, label_id: 2, type: 'rectangle', points: [110, 10, 160, 60] }] });
     if (u.pathname === '/api/jobs/30/annotations' && method === 'PATCH') {
       if (u.searchParams.get('action') === 'create') { const c = body.shapes.map((s) => ({ ...s, id: store.nextId++ })); store.shapes.push(...c); return json({ shapes: c, tracks: [] }); }
-      if (u.searchParams.get('action') === 'delete') { const ids = new Set(body.shapes.map((s) => s.id)); store.shapes = store.shapes.filter((s) => !ids.has(s.id)); return json({}); }
+      if (u.searchParams.get('action') === 'delete') { const ids = new Set(body.shapes.map((s) => s.id)); store.shapes = store.shapes.filter((s) => !ids.has(s.id)); (store.deletedTags = store.deletedTags || []).push(...(body.tags || [])); return json({}); }
+      if (u.searchParams.get('action') === 'update') { (store.updates = store.updates || []).push(body); return json(body); }
     }
     return json({ detail: 'not found' }, 404);
   };
@@ -240,6 +241,17 @@ async function scenario(frameBytes) {
   await until(() => !button('Hoàn tác').disabled && /\(1\)/.test(button('Hoàn tác').textContent), 'còn 1 lần');
   button('Hoàn tác').click();
   await until(() => !store.shapes.some((s) => s.frame === 3 && s.id >= 103), 'hoàn tác lần 2 (frame 3)');
+  // 0.9.16: hoàn tác lần ghi "Tag & thuộc tính": xoá tag tool tạo, trả lại giá trị cũ của nhãn / tag đã sửa
+  const old = { id: 100, frame: 2, label_id: 1, type: 'rectangle', points: [10, 10, 60, 60], attributes: [{ spec_id: 11, value: 'true' }] };
+  win.GM_setValue('undoStack', [{ jobId: 30, frame: 2, shapes: [], tracks: [], tags: [{ id: 900, frame: 2, label_id: 3 }], at: Date.now(),
+    restore: { shapes: [old], tags: [{ id: 901, frame: 2, label_id: 2, attributes: [] }] } }]);
+  await until(() => !button('Hoàn tác').disabled && /\(1\)/.test(button('Hoàn tác').textContent), 'có lần ghi thuộc tính để hoàn tác');
+  button('Hoàn tác').click();
+  await until(() => (store.updates || []).length, 'gửi giá trị cũ');
+  assert.deepStrictEqual(store.updates[0].shapes, [old], 'trả lại thuộc tính cũ của nhãn');
+  assert.strictEqual(store.updates[0].tags[0].id, 901, 'trả lại tag cũ');
+  assert.ok(store.deletedTags.some((t) => t.id === 900), 'xoá tag tool vừa tạo');
+  assert.ok(__dialogs.some((d) => /Trả lại giá trị cũ cho 2 nhãn \/ tag và xoá 1 tag/.test(d)), 'hỏi đúng việc sẽ làm: ' + __dialogs.slice(-1));
 
   // 19. Bấm điểm để tách vật
   await until(() => button('Bấm điểm') && !button('Bấm điểm').disabled, 'sẵn sàng bấm điểm');
