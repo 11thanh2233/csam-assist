@@ -714,6 +714,115 @@ def detect(points: np.ndarray, labels: dict[str, int], table: dict[str, list], r
     return res
 
 
+# ------------------------------------------- 0.9.17: chuyển động của xe mình (ICP) ---
+def _voxel_down(p: np.ndarray, voxel: float) -> np.ndarray:
+    _, idx = np.unique(np.floor(p / voxel).astype(np.int64), axis=0, return_index=True)
+    return p[np.sort(idx)]
+
+
+def icp(src: np.ndarray, dst: np.ndarray, init: Optional[np.ndarray] = None, iters: int = 30, voxel: float = 0.4) -> dict:
+    """Ghép hai point cloud bằng ICP điểm-điểm (scipy cKDTree + SVD): T (4×4) đưa điểm của src về toạ độ dst.
+    Bỏ điểm sát xe (< 3 m, chính xe mình) và xa (> 60 m). Vật đang chạy là phần nhỏ nên ít ảnh hưởng.
+    ok khi >= 50% điểm khớp trong 0.5 m và sai số trung bình < 0.25 m."""
+    from scipy.spatial import cKDTree
+
+    def prep(p):
+        p = np.asarray(p, float)[:, :3]
+        r = np.hypot(p[:, 0], p[:, 1])
+        return _voxel_down(p[(r > 3.0) & (r < 60.0)], voxel)
+
+    a, b = prep(src), prep(dst)
+    T = np.eye(4) if init is None else np.array(init, float)
+    if len(a) < 200 or len(b) < 200:
+        return {"T": T, "rmse": None, "inliers": 0.0, "ok": False}
+    tree = cKDTree(b)
+    for md in np.linspace(2.0, 0.5, iters):
+        pa = a @ T[:3, :3].T + T[:3, 3]
+        d, j = tree.query(pa, distance_upper_bound=md)
+        m = np.isfinite(d)
+        if m.sum() < 100:
+            break
+        P, Q = pa[m], b[j[m]]
+        mp, mq = P.mean(0), Q.mean(0)
+        U, _, Vt = np.linalg.svd((P - mp).T @ (Q - mq))
+        R = Vt.T @ U.T
+        if np.linalg.det(R) < 0:
+            Vt[-1] *= -1
+            R = Vt.T @ U.T
+        dT = np.eye(4)
+        dT[:3, :3], dT[:3, 3] = R, mq - R @ mp
+        T = dT @ T
+    d, _ = tree.query(a @ T[:3, :3].T + T[:3, 3], distance_upper_bound=0.5)
+    m = np.isfinite(d)
+    rmse = float(np.sqrt(np.mean(d[m] ** 2))) if m.any() else None
+    frac = float(m.mean())
+    return {"T": T, "rmse": None if rmse is None else round(rmse, 3), "inliers": round(frac, 3),
+            "ok": bool(rmse is not None and frac >= 0.5 and rmse < 0.25)}
+
+
+def to_world(center, yaw: float, pose: np.ndarray) -> tuple[list[float], float]:
+    c = pose[:3, :3] @ np.asarray(center[:3], float) + pose[:3, 3]
+    return [float(v) for v in c], float(yaw) + math.atan2(pose[1, 0], pose[0, 0])
+
+
+def sky_cache(points: np.ndarray) -> dict:
+    """0.9.17: toạ độ cầu của point cloud (tính một lần mỗi frame), xếp theo góc phương vị, để xét tia từ cảm biến."""
+    p = np.asarray(points, np.float32)[:, :3]
+    r = np.hypot(p[:, 0], p[:, 1])
+    az = np.arctan2(p[:, 1], p[:, 0])
+    order = np.argsort(az)
+    return {"az": az[order], "el": np.arctan2(p[:, 2], np.maximum(r, 1e-3))[order], "r": r[order]}
+
+
+def _az_window(az: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    if hi - lo >= 2 * math.pi:
+        return np.arange(len(az))
+    lo, hi = _wrap(lo), _wrap(hi)
+    if lo <= hi:
+        return np.arange(np.searchsorted(az, lo), np.searchsorted(az, hi, "right"))
+    return np.concatenate([np.arange(np.searchsorted(az, lo), len(az)), np.arange(0, np.searchsorted(az, hi, "right"))])
+
+
+def ray_occlusion(cache: dict, center, size, yaw: float, grid: tuple[int, int] = (8, 4), margin: float = 0.3) -> Optional[dict]:
+    """0.9.17: nhìn từ cảm biến (gốc toạ độ), chia mặt cuboid thành lưới ô góc. Ô có điểm GẦN hơn mặt gần nhất của
+    cuboid = bị chặn; ô có điểm nằm trong tầm sâu của cuboid = thấy vật. Trả {frac: phần bị chặn trong các ô có tia
+    trúng, inside: số điểm trong tầm sâu của cuboid} hoặc None (vật quá gần / quá ít tia để kết luận)."""
+    cx, cy, cz = (float(v) for v in center[:3])
+    l, w, h = (float(v) for v in size[:3])
+    c, s = math.cos(yaw), math.sin(yaw)
+    corners = np.array([[cx + dx * c - dy * s, cy + dx * s + dy * c, cz + dz]
+                        for dx in (-l / 2, l / 2) for dy in (-w / 2, w / 2) for dz in (-h / 2, h / 2)])
+    rc = np.hypot(corners[:, 0], corners[:, 1])
+    if rc.min() < 1.0:
+        return None
+    azc = math.atan2(cy, cx)
+    rel = np.array([_wrap(a - azc) for a in np.arctan2(corners[:, 1], corners[:, 0])])
+    a0, a1 = float(rel.min()), float(rel.max())
+    el = np.arctan2(corners[:, 2], rc)
+    e0, e1 = float(el.min()), float(el.max())
+    e0 += 0.1 * (e1 - e0)                         # bỏ mép dưới: tia sát mặt đất
+    near, far = float(rc.min()), float(rc.max())
+    idx = _az_window(cache["az"], azc + a0, azc + a1)
+    if not len(idx):
+        return None
+    elp, rp = cache["el"][idx], cache["r"][idx]
+    azp = (cache["az"][idx] - azc + math.pi) % (2 * math.pi) - math.pi
+    m = (elp >= e0) & (elp <= e1)
+    gx = np.clip(((azp[m] - a0) / max(a1 - a0, 1e-6) * grid[0]).astype(int), 0, grid[0] - 1)
+    gy = np.clip(((elp[m] - e0) / max(e1 - e0, 1e-6) * grid[1]).astype(int), 0, grid[1] - 1)
+    cell, rr = gx * grid[1] + gy, rp[m]
+    blocked = np.zeros(grid[0] * grid[1], bool)
+    seen = np.zeros_like(blocked)
+    blocked[np.unique(cell[rr < near - margin])] = True
+    on = (rr >= near - margin) & (rr <= far + margin)
+    seen[np.unique(cell[on])] = True
+    seen &= ~blocked
+    n = int(blocked.sum() + seen.sum())
+    if n < 3:
+        return None
+    return {"frac": round(float(blocked.sum()) / n, 3), "inside": int(on.sum())}
+
+
 def cvat_points(center, size, yaw) -> list[float]:
     """Cuboid của trang gán nhãn 3D: vị trí (3), góc quay rx, ry, rz (3), kích thước (3), rồi 7 số 0."""
     return [round(float(v), 4) for v in (*center, 0.0, 0.0, yaw, *size)] + [0.0] * 7

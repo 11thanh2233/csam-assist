@@ -471,6 +471,11 @@ def _eyes(lm: np.ndarray) -> dict:
     return out
 
 
+def _lm_box(lm: np.ndarray) -> list[float]:
+    """Hộp bao điểm mốc mặt (cho model hướng nhìn)."""
+    return [float(lm[:, 0].min()), float(lm[:, 1].min()), float(lm[:, 0].max()), float(lm[:, 1].max())]
+
+
 def head_pose(lm: np.ndarray) -> list[float]:
     """[yaw, pitch, con ngươi ngang, con ngươi dọc]. yaw > 0: mũi lệch sang phải ẢNH (người quay sang trái của họ khi
     camera đặt trước mặt); pitch > 0: cúi xuống."""
@@ -651,11 +656,24 @@ LEARN_MIN, LEARN_PURITY = 3, 0.8      # tự điền theo điều đã học khi
 GEOMETRY = {"truncated", "truncation", "occluded", "occlusion", "edge zone", "edgezone"}
 
 
+def project_emb(vec) -> list[float]:
+    """0.9.17: véc-tơ ngoại hình (DINOv2, 384 số) rút còn 64 số bằng phép chiếu ngẫu nhiên cố định (giữ gần đúng độ
+    giống cosine), chuẩn hoá lại. Đủ để so vật giống vật, nhỏ để lưu nhiều ví dụ."""
+    v = np.asarray(vec, np.float32).ravel()
+    if v.size > 64:
+        v = v @ np.random.RandomState(917).standard_normal((v.size, 64)).astype(np.float32)
+    n = float(np.linalg.norm(v))
+    return [round(float(x), 3) for x in (v / n if n > 0 else v)]
+
+
 def measure(proposals: list[dict], image: np.ndarray, cfgs: list[dict], engine=None, state: Any = None, face=None,
-            overwrite: bool = False, learned=None, body=None) -> int:
+            overwrite: bool = False, learned=None, body=None, embed=None, gaze=None, texts=None) -> int:
     """Điền thuộc tính cho từng đề xuất / nhãn. Thứ tự: điều đã học từ nhãn bạn chốt (đủ ví dụ) > đo trên ảnh >
     gợi ý từ ít ví dụ (đánh dấu cần xem) > để trống (giá trị mặc định của task, đánh dấu cần xem).
-    learned(label, attr, đặc trưng) -> (giá trị, số ví dụ đồng ý, số ví dụ gần) | None.
+    learned(label, attr, đặc trưng, ngoại hình) -> (giá trị, số ví dụ đồng ý, số ví dụ gần) | None.
+    embed(boxes) -> véc-tơ ngoại hình mỗi hộp (0.9.17, DINOv2; None = không có model): ghi vào attr_emb.
+    gaze(hộp mặt) -> (yaw, pitch) độ (0.9.17, L2CS-Net): hướng nhìn đo bằng model thay cho góc đầu từ điểm mốc.
+    texts(hộp, [câu]) -> [xác suất] (0.9.17, SigLIP): loại biển báo đoán theo chữ khi đo màu / hình không ra.
     overwrite=False: không đè giá trị tool đã điền trước đó (truncated, occluded...). Mỗi đề xuất được ghi thêm
     attr_kind (loại thuộc tính, để panel biết thuộc tính nào chép được từ frame trước), attr_source (giá trị lấy từ
     đâu) và attr_feat (đặc trưng gửi lại khi bạn ghi, để tool học). Trả số giá trị đã điền."""
@@ -665,6 +683,15 @@ def measure(proposals: list[dict], image: np.ndarray, cfgs: list[dict], engine=N
     body_model = body.get() if body is not None and hasattr(body, "get") else body
     lms: dict[int, Optional[np.ndarray]] = {}
     filled = 0
+    if embed is not None:
+        need = [p for p in proposals if p.get("bbox") and "attr_emb" not in p
+                and (by_id.get(p.get("label_id")) or {}).get("label_attributes")]
+        try:
+            vecs = embed([p["bbox"] for p in need]) if need else []
+        except Exception:  # noqa: BLE001 - model ngoại hình lỗi: điền như cũ
+            vecs = []
+        for p, v in zip(need, vecs or []):
+            p["attr_emb"] = project_emb(v)
     for phase in (0, 1):                      # 'whose' cần ghế của người đã đo ở lượt đầu
         if phase == 1:
             _one_driver(proposals, by_id, finder, image.shape[1])
@@ -717,6 +744,15 @@ def measure(proposals: list[dict], image: np.ndarray, cfgs: list[dict], engine=N
                     else:
                         value = pick(values, "unknown", "other")
                         note = note or "không thấy mặt biển"
+                    if kind == "sign_group" and texts is not None and (value is None or unsure) and len(values) >= 2 and facing != "side":
+                        try:
+                            pr = [float(x) for x in texts(box, [f"a photo of a {' '.join(_words(v))} traffic sign." for v in values])]
+                        except Exception:  # noqa: BLE001
+                            pr = []
+                        if pr:
+                            k = int(np.argmax(pr))
+                            value, unsure = values[k], True
+                            note = f"SigLIP đoán loại {values[k]} ({pr[k] / max(1e-9, sum(pr)):.0%}): kiểm lại"
                 elif kind == "seat":
                     feat = _geom(box, image.shape)
                     value, note, unsure = _seat(values, label, box, image, finder)
@@ -729,7 +765,20 @@ def measure(proposals: list[dict], image: np.ndarray, cfgs: list[dict], engine=N
                 elif kind == "seatbelt":
                     value, note, unsure, feat = _belt(values, p, proposals, image, finder, body_model)
                 elif kind == "gaze":
-                    if lm is not None:
+                    got = None
+                    if gaze is not None:
+                        face_box = _lm_box(lm) if lm is not None else box
+                        try:
+                            got = gaze(face_box)
+                        except Exception:  # noqa: BLE001 - model hướng nhìn lỗi: dùng góc đầu như cũ
+                            got = None
+                    if got is not None:
+                        # L2CS: yaw > 0 nhìn về bên trái ảnh, pitch > 0 nhìn lên; đổi về quy ước của _gaze (thêm số 1 cuối
+                        # để ví dụ học từ model không trộn với ví dụ đo bằng điểm mốc)
+                        feat = [float(np.clip(-got[0] / 50, -1.5, 1.5)), float(np.clip(-got[1] / 50 + 0.05, -1.5, 1.5)), 0.0, 0.0, 1.0]
+                        value, note, unsure = _gaze(values, feat[:4])
+                        note = f"{note} (L2CS-Net: yaw {got[0]:.0f}°, pitch {got[1]:.0f}°)"
+                    elif lm is not None:
                         feat = head_pose(lm)
                         value, note, unsure = _gaze(values, feat)
                     else:
@@ -776,9 +825,10 @@ def measure(proposals: list[dict], image: np.ndarray, cfgs: list[dict], engine=N
                     feat = _geom(box, image.shape) + _color(image, box)
                 source = "đo trên ảnh" if value is not None else ""
                 how = "measured"
-                if feat is not None:
-                    p.setdefault("attr_feat", {})[name] = [round(float(x), 4) for x in feat]
-                    hint = learned(label, name, feat) if learned else None
+                if feat is not None or p.get("attr_emb"):
+                    if feat is not None:
+                        p.setdefault("attr_feat", {})[name] = [round(float(x), 4) for x in feat]
+                    hint = None if not learned else learned(label, name, feat, p["attr_emb"]) if p.get("attr_emb") else learned(label, name, feat)
                     if hint and hint[0] in values and _allowed(label, kind, hint[0]):
                         hv, agree, near = hint
                         if agree >= LEARN_MIN and agree / max(1, near) >= LEARN_PURITY:

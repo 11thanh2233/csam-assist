@@ -45,6 +45,17 @@ const SRC = fs.readFileSync(path.resolve(__dirname, '..', 'userscript', 'tools-3
   assert.deepStrictEqual([...inv.T].map((v) => v + 0), T.flat(), 'cam_to_lidar được đảo ngược đúng');
   const fish = parseCalib(JSON.stringify({ cam01: { K: [1000, 0, 960, 0, 1000, 540, 0, 0, 1], T: T.slice(0, 3), D: [0, 0, 0, 0], model: 'fisheye' } })).cams.cam01;
   assert.ok(fish.fisheye && Math.abs(camPoint(fish, [1, 1, 0])[0] - (960 - 1000 * Math.PI / 4)) < 1e-6, 'mắt cá: ảnh theo góc (equidistant), T 3×4 nhận được');
+  // 0.9.17: KITTI calib.txt (P2 = K·[I|b], R0_rect, Tr_velo_to_cam) và dạng nuScenes (camera_intrinsic, translation, quaternion)
+  const P2 = [721.5, 0, 609.5, 44.85, 0, 721.5, 172.8, 0.2163, 0, 0, 1, 0.002745];
+  const kitti = parseCalib(['P2: ' + P2.join(' '), 'R0_rect: 1 0 0 0 1 0 0 0 1', 'Tr_velo_to_cam: 0 -1 0 0 0 0 -1 0 1 0 0 0'].join(String.fromCharCode(10)));
+  const k2 = kitti.cams.image_02;
+  assert.ok(k2 && !kitti.error, 'đọc KITTI calib.txt thành camera image_02');
+  const pc = [0.5, 1.2, 10];                                  // điểm lidar (2, -0.5, -1.2) trong toạ độ camera chưa dịch
+  const ref = [P2[0] * pc[0] + P2[2] * pc[2] + P2[3], P2[5] * pc[1] + P2[6] * pc[2] + P2[7], pc[2] + P2[11]];
+  const uv = camPoint(k2, [10, -0.5, -1.2]);
+  assert.ok(Math.abs(uv[0] - ref[0] / ref[2]) < 1e-6 && Math.abs(uv[1] - ref[1] / ref[2]) < 1e-6, 'KITTI: chiếu giống P2·X');
+  const nus = parseCalib(JSON.stringify({ CAM_FRONT: { camera_intrinsic: [[1000, 0, 960], [0, 1000, 540], [0, 0, 1]], translation: [0, 0, 0], rotation: [0.5, -0.5, 0.5, -0.5] } })).cams.cam_front;
+  assert.deepStrictEqual([...nus.T].map((v) => Math.round(v * 1e9) / 1e9 + 0), T.flat(), 'nuScenes: quaternion camera → lidar được đảo thành T');
   assert.ok(parseCalib('{"cam01": {"K": [1, 2]}}').error && parseCalib('{').error, 'hiệu chỉnh hỏng: báo lỗi, không vẽ');
   const c = corners([0, 0, 0, 0, 0, Math.PI / 2, 4, 2, 1]);
   assert.strictEqual(EDGES.length, 12, '12 cạnh');

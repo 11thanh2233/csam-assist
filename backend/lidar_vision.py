@@ -277,7 +277,7 @@ def verify(vision, images: list[tuple[str, np.ndarray]], objects: list[dict], ri
         return dets[name]
 
     for o in objects:
-        p = camera_rig.project(o["center"], o["size"], list(cams.values()), offset)
+        p = camera_rig.project(o["center"], o["size"], list(cams.values()), offset, float(o.get("yaw") or 0.0))
         if p is None:
             out["results"][o["id"]] = {"verdict": "unseen", "score": 0.0, "iou": 0.0, "camera": None, "u": None}
             continue
@@ -289,6 +289,8 @@ def verify(vision, images: list[tuple[str, np.ndarray]], objects: list[dict], ri
         h, w = img.shape[:2]
         band = 0.3 * h                                        # dải dọc quanh tầm mắt: đủ rộng cho mọi cỡ vật
         proj = [(p["u"] - p["half"]) * w, 0.5 * h - band, (p["u"] + p["half"]) * w, 0.5 * h + band]
+        if p.get("box"):                                      # 0.9.17: có K, T: hộp chiếu đúng
+            proj = [p["box"][0] * w, p["box"][1] * h, p["box"][2] * w, p["box"][3] * h]
         want = COCO_FOR_3D.get(str(o.get("cls") or "").strip().lower())
         best, best_iou, same = None, 0.0, False
         for d in boxes_of(name):

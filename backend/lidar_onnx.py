@@ -27,6 +27,7 @@ log = logging.getLogger("sam3-assist")
 
 # ------------------------------------------------------------- cấu hình gốc ---
 PC_RANGE = (-51.2, -51.2, -5.0, 51.2, 51.2, 3.0)
+MAX_LAG = 0.45            # 0.9.17: nuScenes học 10 sweep 20 Hz (trễ tối đa ~0.45 s): trễ lớn hơn thì kẹp lại
 VOXEL = (0.2, 0.2, 8.0)
 MAX_POINTS = 20
 MAX_VOXELS = 40000
@@ -45,8 +46,10 @@ TO_TOOL = {"car": "car", "truck": "truck", "construction_vehicle": "construction
 
 
 # --------------------------------------------------------------- pillar ---
-def voxelize(points: np.ndarray, intensity: Optional[np.ndarray] = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """points (N, 3+) -> voxels (V, 20, 5) float32, num_points (V,) int32, coors (V, 4) int32 [0, z, y, x]."""
+def voxelize(points: np.ndarray, intensity: Optional[np.ndarray] = None,
+             lag: Optional[np.ndarray] = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """points (N, 3+) -> voxels (V, 20, 5) float32, num_points (V,) int32, coors (V, 4) int32 [0, z, y, x].
+    lag (0.9.17): độ trễ sweep (giây) của từng điểm khi gộp nhiều frame (đúng cách nuScenes huấn luyện); None = 0."""
     pts = np.asarray(points, dtype=np.float32)
     x0, y0, z0, x1, y1, z1 = PC_RANGE
     keep = (pts[:, 0] >= x0) & (pts[:, 0] < x1) & (pts[:, 1] >= y0) & (pts[:, 1] < y1) & (pts[:, 2] >= z0) & (pts[:, 2] < z1)
@@ -57,6 +60,8 @@ def voxelize(points: np.ndarray, intensity: Optional[np.ndarray] = None) -> tupl
         feats[:, 3] = np.asarray(intensity, np.float32)[keep]
     elif pts.shape[1] >= 4:
         feats[:, 3] = pts[:, 3]
+    if lag is not None:
+        feats[:, 4] = np.asarray(lag, np.float32)[keep]
     nx = int(round((x1 - x0) / VOXEL[0]))
     ny = int(round((y1 - y0) / VOXEL[1]))
     if not len(pts):
@@ -231,8 +236,8 @@ class CenterPointONNX:
         self.session = None
         return True
 
-    def run(self, points: np.ndarray) -> list[dict]:
-        voxels, num_points, coors = voxelize(points)
+    def run(self, points: np.ndarray, lag: Optional[np.ndarray] = None) -> list[dict]:
+        voxels, num_points, coors = voxelize(points, lag=lag)
         if not len(voxels):
             return []
 
@@ -244,16 +249,26 @@ class CenterPointONNX:
 
 
 def detect(model: CenterPointONNX, points: np.ndarray, labels: dict[str, int], rule: Optional[dict] = None,
-           score_thr: float = 0.3) -> dict:
-    """Một frame bằng model 3D. Cùng dạng kết quả với lidar.detect: {objects, warnings, ground_ratio, stats}."""
+           score_thr: float = 0.3, sweeps: Optional[list[tuple[np.ndarray, float]]] = None) -> dict:
+    """Một frame bằng model 3D. Cùng dạng kết quả với lidar.detect: {objects, warnings, ground_ratio, stats}.
+    sweeps (0.9.17): point cloud các frame trước đã đưa về toạ độ frame này (ICP) kèm độ trễ (giây): model nhận cả
+    các sweep như lúc học trên nuScenes; số điểm trong hộp vẫn đếm trên frame này."""
     from . import lidar as L
 
     rule = rule or {}
     plane, ratio = L.ground_plane(points)
     dz = NUSC_GROUND_Z - float(plane[2])                         # dời mặt đất về độ cao mặt đất nuScenes
     shifted = np.asarray(points, np.float32).copy()
+    lag = None
+    if sweeps:
+        cols = shifted.shape[1]
+        extra = [np.asarray(p, np.float32)[:, :cols] for p, _ in sweeps if p is not None and np.asarray(p).shape[1] >= cols]
+        lag = np.concatenate([np.zeros(len(shifted), np.float32)]
+                             + [np.full(len(np.asarray(p)), min(float(t), MAX_LAG), np.float32) for p, t in sweeps
+                                if p is not None and np.asarray(p).shape[1] >= cols])
+        shifted = np.concatenate([shifted] + extra)
     shifted[:, 2] += dz
-    found = model.run(shifted)
+    found = model.run(shifted, lag=lag) if lag is not None else model.run(shifted)
     ranges = dict(L.DEFAULT_RANGES, **(rule.get("ranges") or {}))
     stats = {k: 0 for k in L.REASONS}
     out, warnings = [], []

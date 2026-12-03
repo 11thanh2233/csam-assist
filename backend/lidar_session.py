@@ -52,6 +52,8 @@ class Session:
         self.lock = threading.Lock()
         self.errors: list[str] = []
         self.done = {"geometry": 0, "vision": 0, "llm": 0}
+        self.poses: dict[int, np.ndarray] = {}                  # 0.9.17: vị trí xe mình mỗi frame (ICP), toạ độ frame đầu
+        self.ego_broken: Optional[int] = None                   # frame ICP không khớp (chuỗi vị trí dừng ở đó)
 
     # ---------------------------------------------------------- trạng thái ---
     def touch(self) -> None:
@@ -135,6 +137,9 @@ def run_geometry(sess: Session, frames: Optional[list[int]] = None, limit: int =
                     "tracks": len(sess.track.get("tracks") or []), "remaining": 0,
                     "cancelled": sess.cancelled, "warnings": sess.track.get("warnings") or []}
     done = 0
+    use_ego = sess.rule.get("ego_motion", True) is not False
+    if use_ego and batch:
+        ego_motion(sess)
     for f in batch:
         if sess.cancelled:
             break
@@ -142,7 +147,9 @@ def run_geometry(sess: Session, frames: Optional[list[int]] = None, limit: int =
         if pts is None:
             continue
         try:
-            res = predict(pts) if predict else lidar.detect(pts, sess.labels, sess.table, sess.rule, debug=False)
+            sw = sweeps_for(sess, f) if predict and use_ego else None
+            res = (predict(pts, sweeps=sw) if sw else predict(pts)) if predict \
+                else lidar.detect(pts, sess.labels, sess.table, sess.rule, debug=False)
         except Exception as exc:  # noqa: BLE001 - một frame lỗi không làm hỏng cả phiên
             sess.errors.append(f"frame {f}: {type(exc).__name__}: {str(exc)[:160]}")
             continue
@@ -158,7 +165,14 @@ def run_geometry(sess: Session, frames: Optional[list[int]] = None, limit: int =
     # đối chiếu camera / Claude, và gắn gợi ý rổ cho track vụn (C3).
     with sess.lock:
         frames_in = [{"frame": f, "objects": sess.detected[f]["objects"]} for f in sorted(sess.detected)]
-        sess.track = tracking_3d.build(frames_in, sess.rule, sess.names, keep_obs=True)
+        poses = sess.poses if use_ego and frames_in and all(x["frame"] in sess.poses for x in frames_in) else None
+        if poses and not _ego_moved(poses):
+            poses = None                                        # xe mình đứng yên: toạ độ như cũ
+        if poses:
+            frames_in = [{"frame": x["frame"], "objects": [_world_obj(o, poses[x["frame"]]) for o in x["objects"]]} for x in frames_in]
+        sess.track = tracking_3d.build(frames_in, sess.rule, sess.names, keep_obs=True, occl=_ray_check(sess, poses))
+        if poses:
+            _back_to_local(sess.track.get("tracks") or [], poses)
         mark_debris(sess.track.get("tracks") or [], len(sess.detected))
         if done:
             # có frame mới: track dựng lại, số hiệu track có thể đổi -> kết quả camera / Claude cũ không còn khớp
@@ -168,6 +182,116 @@ def run_geometry(sess: Session, frames: Optional[list[int]] = None, limit: int =
         return {"session_id": sess.id, "ran": done, "done": dict(sess.done),
                 "tracks": len(sess.track.get("tracks") or []), "remaining": max(0, len(todo) - done),
                 "cancelled": sess.cancelled, "warnings": sess.track.get("warnings") or []}
+
+
+def _ray_check(sess: Session, poses: Optional[dict] = None):
+    """0.9.17: hàm xét tia từ cảm biến cho tracking_3d.build (occluded 3D), dùng point cloud của phiên (trong RAM).
+    poses: track dựng trong toạ độ chung (đã trừ chuyển động xe mình) thì đưa về toạ độ của frame trước khi xét."""
+    by_frame = dict(sess.frames)
+    caches: dict[int, dict] = {}
+
+    def check(frame: int, center, size, yaw):
+        pts = by_frame.get(int(frame))
+        if pts is None or len(pts) < 100:
+            return None
+        if poses:
+            pose = _pose_at(poses, int(frame))
+            center, yaw = lidar.to_world(center, yaw, np.linalg.inv(pose))
+        if frame not in caches:
+            caches[frame] = lidar.sky_cache(pts)
+        return lidar.ray_occlusion(caches[frame], center, size, yaw)
+    return check
+
+
+# ------------------------------------------- 0.9.17: chuyển động của xe mình ---
+def ego_motion(sess: Session) -> dict[int, np.ndarray]:
+    """Vị trí xe mình ở từng frame (ICP giữa hai frame liền nhau, nối thành chuỗi từ frame đầu). Tính dần, nhớ trong
+    phiên. ICP không khớp (frame cách nhau quá xa, cảnh trống) thì dừng chuỗi ở đó: các frame sau dùng toạ độ như cũ."""
+    with sess.lock:
+        frames = list(sess.frames)
+    if not frames:
+        return sess.poses
+    if frames[0][0] not in sess.poses:
+        sess.poses = {frames[0][0]: np.eye(4)}
+        sess.ego_broken = None
+    delta = np.eye(4)
+    for (f, pf), (g, pg) in zip(frames, frames[1:]):
+        if g in sess.poses or f not in sess.poses:
+            if g in sess.poses and f in sess.poses:
+                delta = np.linalg.inv(sess.poses[f]) @ sess.poses[g]
+            continue
+        if sess.ego_broken is not None and g >= sess.ego_broken:
+            break
+        r = lidar.icp(pg, pf, init=delta)
+        if not r["ok"]:
+            sess.ego_broken = g
+            sess.errors.append(f"frame {g}: không ghép được với frame {f} (ICP), từ đây không trừ chuyển động của xe mình")
+            break
+        delta = r["T"]
+        sess.poses[g] = sess.poses[f] @ delta
+    return sess.poses
+
+
+def _pose_at(poses: dict, frame: int) -> np.ndarray:
+    if frame in poses:
+        return poses[frame]
+    before = [f for f in poses if f <= frame]
+    return poses[max(before)] if before else poses[min(poses)]
+
+
+def _ego_moved(poses: dict, min_m: float = 1.0) -> bool:
+    return any(float(np.hypot(*p[:2, 3])) >= min_m for p in poses.values())
+
+
+def _world_obj(o: dict, pose: np.ndarray) -> dict:
+    c, yaw = lidar.to_world(o["center"], o["yaw"], pose)
+    return dict(o, center=c, yaw=yaw, _local=o)
+
+
+def _points_local(points: list, pose_inv: np.ndarray) -> list:
+    c, yaw = lidar.to_world(points[:3], points[5], pose_inv)
+    out = list(points)
+    out[0:3] = [round(v, 4) for v in c]
+    out[5] = round(lidar._wrap(yaw), 4)
+    return out
+
+
+def _back_to_local(tracks: list[dict], poses: dict) -> None:
+    """Track dựng trong toạ độ chung -> cuboid của từng frame về lại toạ độ point cloud của frame đó (CVAT cần thế).
+    Hướng track lệch ~180° so với hướng hình học của cụm điểm (vd xe đỗ trông như đi lùi khi xe mình chạy): gắn cờ."""
+    inv = {f: np.linalg.inv(p) for f, p in poses.items()}
+    for t in tracks:
+        for s in t.get("shapes") or []:
+            s["points"] = _points_local(s["points"], inv.get(s["frame"], np.linalg.inv(_pose_at(poses, s["frame"]))))
+        for s in t.get("_frames") or []:
+            s["points"] = _points_local(s["points"], inv.get(s["frame"], np.linalg.inv(_pose_at(poses, s["frame"]))))
+        obs = t.get("_obs") or {}
+        for f in list(obs):
+            obs[f] = obs[f].get("_local", obs[f])
+        ref = t.get("ref_frame")
+        shape = next((s for s in t.get("_frames") or [] if s["frame"] == ref), None)
+        if shape and ref in obs and obs[ref].get("source") == "centerpoint" \
+                and abs(lidar._wrap(shape["points"][5] - float(obs[ref]["yaw"]))) > 2.6:
+            t.setdefault("flags", []).append({"code": "ATTRIBUTE_CHECK", "message":
+                "Hướng theo chuyển động (đã trừ chuyển động của xe mình) ngược với hướng của cụm điểm: kiểm lại đầu xe (xoay 180°)."})
+
+
+def sweeps_for(sess: Session, frame: int, n: Optional[int] = None) -> Optional[list[tuple[np.ndarray, float]]]:
+    """0.9.17: point cloud của n frame trước (đã đưa về toạ độ frame này theo ICP) kèm độ trễ (giây), cho model 3D."""
+    n = int(sess.rule.get("sweeps", 1) if n is None else n)
+    if n <= 0 or frame not in sess.poses:
+        return None
+    dt = float(sess.rule.get("frame_dt_s", 0.5))
+    inv = np.linalg.inv(sess.poses[frame])
+    by_frame = dict(sess.frames)
+    prev = sorted(f for f in by_frame if f < frame and f in sess.poses)[-n:]
+    out = []
+    for g in reversed(prev):
+        M = inv @ sess.poses[g]
+        p = np.asarray(by_frame[g], np.float32).copy()
+        p[:, :3] = p[:, :3] @ M[:3, :3].T.astype(np.float32) + M[:3, 3].astype(np.float32)
+        out.append((p, (frame - g) * dt))
+    return out or None
 
 
 # ------------------------------------------------------ 0.9.8: track cho Claude / camera ---
@@ -441,14 +565,14 @@ def _camera_images(sess: Session, raw_tracks: list[dict]) -> dict[int, dict]:
     from . import camera_rig
 
     rig = camera_rig.build_rig(sorted({n for ctx in sess.contexts.values() for n, _ in ctx}),
-                               sess.rule.get("cameras") or {}, sess.rule.get("camera_meta"))
+                               sess.rule.get("cameras") or {}, sess.rule.get("camera_meta"), sess.rule.get("kt"))
     offset = float(sess.rule.get("offset_deg") or 0.0)
     out: dict[int, dict] = {}
     for t in raw_tracks:
         obs = t.get("_obs") or {}
         for f in _frames_with_image(sess, t)[:1]:
             o = obs[f]
-            p = camera_rig.project(o["center"], o["size"], rig["cameras"], offset)
+            p = camera_rig.project(o["center"], o["size"], rig["cameras"], offset, float(o.get("yaw") or 0.0))
             if not p:
                 continue
             img = dict(sess.contexts[int(f)]).get(p["camera"])
@@ -552,7 +676,7 @@ def result(sess: Session, limit: Optional[int] = None, per_frame: bool = False) 
     rule = {k: v for k, v in sess.rule.items() if k not in ("dropped",)}
     res = {"session_id": sess.id, "tracks": out, "buckets": buckets,
            "warnings": list((sess.track or {}).get("warnings") or []) + _error_summary(sess.errors),
-           "frames": sorted(sess.detected), "rule": rule, "engine": (sess.track or {}).get("engine"),
+           "frames": sorted(sess.detected), "rule": {k: v for k, v in rule.items() if k != "kt"}, "engine": (sess.track or {}).get("engine"),
            "checked_by": {"camera": sum(1 for t in tracks if (t.get("vision2d") or {}).get("verdict") not in (None, "no_image")),
                           "claude": sum(1 for t in tracks if t.get("tid") in sess.llm)}}
     if per_frame:

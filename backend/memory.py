@@ -11,6 +11,8 @@ tool đã gợi ý. Từ đó tool học bốn thứ, riêng cho từng profile 
   5. Ví dụ theo ngữ cảnh (0.9.15): giá trị bạn chốt kèm đặc trưng đo được của vật (vị trí hộp, góc đầu, màu / hình
      biển báo...), tách theo label, thuộc tính và camera. Vật mới giống các ví dụ cũ thì tool điền theo đó
      (backend/attr_measure.py). Giá trị bạn chưa xem (mặc định của task, mục "cần xem" bạn không đổi) không được lưu.
+     0.9.17: thêm véc-tơ ngoại hình của vật (DINOv2, rút còn 64 số, không lưu ảnh): vật trông giống các ví dụ cũ thì
+     cũng điền theo đó; tool lấy bên nào (đặc trưng đo / ngoại hình) có nhiều ví dụ đồng ý hơn.
 Không lưu ảnh. Mọi thứ nằm trong thư mục dữ liệu của app trên máy bạn.
 """
 from __future__ import annotations
@@ -29,6 +31,9 @@ TOKEN_MIN = 2          # số lần tối thiểu một phần chữ của tên 
 TOKEN_PURITY = 0.9     # tỉ lệ tối thiểu
 MAX_EXAMPLES = 400     # ví dụ theo ngữ cảnh giữ lại cho mỗi label|thuộc tính|camera (mới nhất)
 NEAR_K, NEAR_RADIUS = 5, 0.3   # số ví dụ gần nhất xét, và khoảng cách tối đa (đặc trưng đã chuẩn hoá về ~0..1)
+EMB_K, EMB_SIM = 7, 0.8        # 0.9.17: ví dụ ngoại hình gần nhất xét, độ giống (cosine) tối thiểu
+EMB_DIM_MAX = 128
+OCC_MIN, OCC_ACC = 4, 0.85     # 0.9.17: ví dụ tối thiểu mỗi bên, độ đúng tối thiểu của ngưỡng occluded học được
 LESSON_EVERY = 15      # đủ chừng này lần sửa mới thì gợi ý tóm bài học
 MAX_CORRECTIONS = 400
 
@@ -44,6 +49,16 @@ def sequence_key(filename: str) -> str:
     """Chuỗi ảnh: tên file bỏ số thứ tự frame. `B05_05780_MVL` -> `b05_#_mvl`."""
     stem = re.sub(r"\.[A-Za-z0-9]{2,5}$", "", Path(str(filename or "")).name).lower()
     return re.sub(r"\d{3,}", "#", stem)
+
+
+def stats_rows(data: dict, limit: int = 40) -> list[dict]:
+    """0.9.17: mỗi label.thuộc tính.camera: số lần tool điền giá trị, số lần bạn sửa, tỉ lệ sửa (cao lên trước)."""
+    rows = []
+    for k, (n, fixed) in (data.get("attr_stats") or {}).items():
+        label, attr, cam = (k.split("|") + ["", ""])[:3]
+        rows.append({"label": label, "attr": attr, "camera": "" if cam == "-" else cam, "n": n, "fixed": fixed,
+                     "rate": round(fixed / n, 3) if n else 0.0})
+    return sorted(rows, key=lambda r: (-r["rate"], -r["n"]))[:limit]
 
 
 class ProjectMemory:
@@ -70,6 +85,7 @@ class ProjectMemory:
         data.setdefault("lessons", [])       # [{id, text, at, from}]
         data.setdefault("since_lesson", 0)
         data.setdefault("examples", {})     # "label|attr|camera" -> [[đặc trưng, giá trị], ...]
+        data.setdefault("emb_examples", {})  # 0.9.17: "label|attr|camera" -> [[véc-tơ ngoại hình, giá trị], ...]
         return data
 
     def _save(self, profile_id: str, data: dict) -> None:
@@ -100,6 +116,8 @@ class ProjectMemory:
                     del seen[:-5000]
                 final = {str(k): str(v) for k, v in (it.get("final") or {}).items() if v not in (None, "")}
                 feats, cam, unsure = it.get("feat") or {}, str(it.get("cam") or ""), set(it.get("unsure") or [])
+                emb = it.get("emb")
+                emb = [round(float(x), 3) for x in emb] if isinstance(emb, list) and 0 < len(emb) <= EMB_DIM_MAX else None
                 tool = {str(k): str(v) for k, v in (it.get("tool") or {}).items() if v not in (None, "")}
                 where = str(it.get("where") or "")[:160]
                 if it.get("rejected"):
@@ -114,6 +132,10 @@ class ProjectMemory:
                         ex = data["examples"].setdefault(f"{key}|{cam}", [])
                         ex.append([[float(x) for x in feat[:32]], value])
                         del ex[:-MAX_EXAMPLES]
+                    if cam and emb and attr not in unsure:
+                        ex = data["emb_examples"].setdefault(f"{key}|{cam}", [])
+                        ex.append([emb, value])
+                        del ex[:-MAX_EXAMPLES]
                     counts = data["values"].setdefault(key, {})
                     counts[value] = counts.get(value, 0) + 1
                     if it.get("kind") == "tag" and it.get("filename"):
@@ -122,10 +144,18 @@ class ProjectMemory:
                             per = toks.setdefault(t, {})
                             per[value] = per.get(value, 0) + 1
                         data["sequences"].setdefault(key, {})[sequence_key(it["filename"])] = value
+                    if attr in tool and attr not in unsure:          # 0.9.17: tỉ lệ bạn sửa giá trị tool điền
+                        st = data.setdefault("attr_stats", {}).setdefault(f"{key}|{cam or '-'}", [0, 0])
+                        st[0] += 1
+                        st[1] += int(tool[attr] != value)
                     if attr in tool and tool[attr] != value:
                         data["corrections"].append({"label": label, "field": attr, "tool": tool[attr], "you": value,
                                                     "where": where, "file": str(it.get("filename") or "")[:80], "at": time.time()})
                         new += 1
+                if it.get("occ_score") is not None and it.get("occluded") is not None:     # 0.9.17: học ngưỡng occluded
+                    occ = data.setdefault("occ", {}).setdefault(norm(label), [])
+                    occ.append([round(float(it["occ_score"]), 3), bool(it["occluded"])])
+                    del occ[:-MAX_EXAMPLES]
                 if it.get("tool_occluded") is not None and it.get("occluded") is not None \
                         and bool(it["tool_occluded"]) != bool(it["occluded"]):
                     data["corrections"].append({"label": label, "field": "occluded", "tool": str(bool(it["tool_occluded"])).lower(),
@@ -167,21 +197,52 @@ class ProjectMemory:
         value, count = max(counts.items(), key=lambda kv: kv[1])
         return value, count / total
 
-    def neighbors(self, profile_id: str, label: str, attr: str, cam: str, feat: list[float],
-                  data: Optional[dict] = None) -> Optional[tuple[str, int, int]]:
+    def neighbors(self, profile_id: str, label: str, attr: str, cam: str, feat: Optional[list[float]],
+                  data: Optional[dict] = None, emb: Optional[list[float]] = None) -> Optional[tuple[str, int, int]]:
         """(giá trị nhiều nhất, số ví dụ đồng ý, số ví dụ gần) trong các ví dụ bạn đã chốt giống vật này nhất (cùng
-        label, thuộc tính, camera). Ví dụ xa hơn NEAR_RADIUS không tính: cảnh khác hẳn thì tool không dùng."""
+        label, thuộc tính, camera). Ví dụ xa hơn NEAR_RADIUS không tính: cảnh khác hẳn thì tool không dùng.
+        0.9.17: có véc-tơ ngoại hình thì xét thêm các ví dụ trông giống (cosine >= EMB_SIM), lấy bên có nhiều ví dụ
+        đồng ý hơn (bằng nhau thì theo đặc trưng đo)."""
         data = data or self.load(profile_id)
-        ex = data.get("examples", {}).get(f"{norm(label)}|{norm(attr)}|{cam}") or []
-        if not ex or not feat:
+        key = f"{norm(label)}|{norm(attr)}|{cam}"
+        best = None
+        ex = data.get("examples", {}).get(key) or []
+        if ex and feat:
+            f = [float(x) for x in feat]
+            dist = sorted((sum((a - b) ** 2 for a, b in zip(e, f)) ** 0.5, v) for e, v in ex if len(e) == len(f))
+            near = [v for d, v in dist[:NEAR_K] if d <= NEAR_RADIUS]
+            if near:
+                value, agree = Counter(near).most_common(1)[0]
+                best = (value, agree, len(near))
+        ex = (data.get("emb_examples") or {}).get(key) or []
+        if ex and emb:
+            q = [float(x) for x in emb]
+            sims = sorted(((sum(a * b for a, b in zip(e, q)), v) for e, v in ex if len(e) == len(q)), reverse=True)
+            near = [v for s, v in sims[:EMB_K] if s >= EMB_SIM]
+            if near:
+                value, agree = Counter(near).most_common(1)[0]
+                if best is None or agree > best[1]:
+                    best = (value, agree, len(near))
+        return best
+
+    def occ_threshold(self, profile_id: str, label: str, data: Optional[dict] = None) -> Optional[tuple[float, float, int]]:
+        """0.9.17: (ngưỡng, tỉ lệ đúng, số ví dụ) để đặt occluded theo điểm bị che, học từ nhãn bạn chốt của label này.
+        Cần >= OCC_MIN ví dụ mỗi bên (có / không occluded) và ngưỡng phải đúng >= OCC_ACC trên chính các ví dụ đó."""
+        data = data or self.load(profile_id)
+        ex = (data.get("occ") or {}).get(norm(label)) or []
+        pos, neg = [s for s, o in ex if o], [s for s, o in ex if not o]
+        if len(pos) < OCC_MIN or len(neg) < OCC_MIN:
             return None
-        f = [float(x) for x in feat]
-        dist = sorted((sum((a - b) ** 2 for a, b in zip(e, f)) ** 0.5, v) for e, v in ex if len(e) == len(f))
-        near = [v for d, v in dist[:NEAR_K] if d <= NEAR_RADIUS]
-        if not near:
+        vals = sorted({s for s, _ in ex})
+        best = None
+        for a, b in zip(vals, vals[1:]):
+            thr = (a + b) / 2
+            acc = (sum(s >= thr for s in pos) + sum(s < thr for s in neg)) / len(ex)
+            if best is None or acc > best[1]:
+                best = (round(thr, 3), round(acc, 3))
+        if not best or best[1] < OCC_ACC:
             return None
-        value, agree = Counter(near).most_common(1)[0]
-        return value, agree, len(near)
+        return best[0], best[1], len(ex)
 
     def examples(self, profile_id: str, labels: list[str], limit: int = 24, data: Optional[dict] = None) -> list[dict]:
         """Các lần sửa gần nhất của những label đang có trên frame: ví dụ cho Claude."""
@@ -230,6 +291,9 @@ class ProjectMemory:
             ex = data.get("examples", {})
             keys = [key] if key else list(ex)
             gone = sum(len(ex.pop(k, [])) for k in keys)
+            emb = data.get("emb_examples", {})
+            for k in ([key] if key else list(emb)):
+                emb.pop(k, None)
             self._save(profile_id, data)
             return gone
 
@@ -247,6 +311,8 @@ class ProjectMemory:
                 "lessons": data["lessons"], "file_rules": sorted(rules, key=lambda r: -r["count"])[:30],
                 "suggest_lessons": data.get("since_lesson", 0) >= LESSON_EVERY,
                 "context_examples": sum(len(v) for v in data.get("examples", {}).values()),
+                "look_examples": sum(len(v) for v in data.get("emb_examples", {}).values()),
+                "attr_stats": stats_rows(data),
                 "example_groups": sorted(({"key": k, "label": k.split("|")[0], "attr": k.split("|")[1],
                                            "camera": k.split("|", 2)[2] if k.count("|") >= 2 else "", "count": len(v),
                                            "values": dict(Counter(x[1] for x in v).most_common(4))}

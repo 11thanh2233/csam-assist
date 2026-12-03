@@ -112,7 +112,29 @@ def _num(v: Any) -> Optional[float]:
         return None
 
 
-def build_rig(names: list[str], calib: Optional[dict] = None, meta: Optional[dict] = None) -> dict:
+def build_rig(names: list[str], calib: Optional[dict] = None, meta: Optional[dict] = None, kt: Optional[dict] = None) -> dict:
+    """Như _build_rig; 0.9.17: kt = hiệu chỉnh K, T (backend/calib.parse) thì camera khớp tên được gắn `kt` để chiếu
+    đúng hộp 2D của cuboid (thay cho dải cột theo góc). Camera có kt mà tầng trên không nhận ra vẫn được thêm vào."""
+    rig = _build_rig(names, calib, meta)
+    if kt:
+        from . import calib as C
+
+        have = {c["name"] for c in rig["cameras"]}
+        for c in rig["cameras"]:
+            got = C.match(kt, c["name"])
+            if got:
+                c["kt"] = got
+        for n in names:
+            got = C.match(kt, n)
+            if got and n not in have:
+                rig["cameras"].append({"name": n, "yaw": 0.0, "fov": 90.0, "source": "kt", "kt": got})
+        n_kt = sum(1 for c in rig["cameras"] if c.get("kt"))
+        if n_kt:
+            rig["notes"] = list(rig.get("notes") or []) + [f"Chiếu theo hiệu chỉnh K, T: {n_kt}/{len(rig['cameras'])} camera."]
+    return rig
+
+
+def _build_rig(names: list[str], calib: Optional[dict] = None, meta: Optional[dict] = None) -> dict:
     """Tầng 1 (hiệu chỉnh có sẵn) -> tầng 2 (preset bộ cảm biến chuẩn) -> đoán theo tên.
 
     Tầng 1 cho camera nào thiếu góc/góc nhìn thì bù từ preset (hoặc theo tên) cho đủ trước khi dùng.
@@ -196,8 +218,26 @@ def build_rig(names: list[str], calib: Optional[dict] = None, meta: Optional[dic
 
 
 # -------------------------------------------------------------- chiếu ---
-def project(center: list[float], size: list[float], cameras: list[dict], offset: float = 0.0) -> Optional[dict]:
-    """Cuboid -> camera nhìn thấy nó: cột giữa (0..1), nửa bề rộng (0..1), góc lệch tâm (độ)."""
+def project(center: list[float], size: list[float], cameras: list[dict], offset: float = 0.0, yaw: float = 0.0) -> Optional[dict]:
+    """Cuboid -> camera nhìn thấy nó: cột giữa (0..1), nửa bề rộng (0..1), góc lệch tâm (độ).
+    0.9.17: camera có hiệu chỉnh K, T (`kt`) thì chiếu đúng 8 góc: thêm `box` (0..1) của hộp 2D; chọn camera thấy vật
+    gần giữa ảnh nhất. Không camera K, T nào thấy thì dùng cách theo góc như cũ."""
+    with_kt = [c for c in cameras if c.get("kt")]
+    if with_kt:
+        from . import calib as C
+
+        best = None
+        for cam in with_kt:
+            b = C.box_of(cam["kt"], center, size, yaw)
+            if b is None:
+                continue
+            u = (b[0] + b[2]) / 2
+            off = abs(u - 0.5) + abs((b[1] + b[3]) / 2 - 0.5)
+            if best is None or off < best["rel"]:
+                best = {"camera": cam["name"], "u": round(u, 3), "half": round(max((b[2] - b[0]) / 2, 0.01), 3), "rel": off, "box": b}
+        if best:
+            return best
+        cameras = [c for c in cameras if not c.get("kt")]
     az = math.degrees(math.atan2(center[1], center[0])) + offset
     dist = max(math.hypot(center[0], center[1]), 0.5)
     half = math.degrees(math.atan2(max(size[0], size[1]) / 2, dist))
@@ -217,7 +257,8 @@ def project(center: list[float], size: list[float], cameras: list[dict], offset:
 
 def to_panel(rig: dict) -> dict:
     """Dạng lưu vào cấu hình job (panel gửi lại ở `lidar.cameras`)."""
-    return {c["name"]: {"yaw_deg": round(float(c["yaw"]), 2), "fov_deg": round(float(c["fov"]), 2)} for c in rig["cameras"]}
+    return {c["name"]: {"yaw_deg": round(float(c["yaw"]), 2), "fov_deg": round(float(c["fov"]), 2)} for c in rig["cameras"]
+            if c.get("source") != "kt"}
 
 
 # ------------------------------------------------- tầng 3: box mẫu ---

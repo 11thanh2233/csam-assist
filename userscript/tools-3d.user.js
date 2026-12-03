@@ -31,7 +31,7 @@
   window.__la3dTools = true;
 
   // <i18n-catalog> phần này do scripts/i18n_build.py sinh, đừng sửa tay
-  const I18N_DATA = {"codes":{},"strings":{" (bỏ qua {0} keyframe khoá)":" (skipped {0} locked keyframes)","Bay: chuột nhìn · WASD · Q/E · Shift · Z/Esc thoát":"Fly: mouse to look · WASD · Q/E · Shift · Z/Esc to exit","Bán kính (m), cách nhau bằng dấu phẩy":"Radii (m), comma-separated","Bỏ nhóm":"Clear group","Chiếu cuboid lên ảnh camera":"Project cuboids onto camera images","Chuột nhìn, WASD đi, Q/E lên xuống, Shift nhanh, Z/Esc thoát":"Mouse to look, WASD to move, Q/E down/up, Shift faster, Z/Esc to exit","Chưa chọn cuboid.":"No cuboid selected.","Chưa chọn cuboid: bấm vào cuboid (hoặc chọn ở danh sách bên phải)":"No cuboid selected: click a cuboid (or pick one in the list on the right)","Chưa vào job 3D":"Not in a 3D job","Chế độ bay (Z)":"Fly mode (Z)","Chỉ giữ điểm quanh cuboid":"Only points around cuboid","Chỉ giữ điểm quanh cuboid #{0}":"Showing only points around cuboid #{0}","Chỉ giữ điểm quanh {0} cuboid":"Showing only points around {0} cuboids","Chọn cuboid (bấm vào nó) rồi bấm nút.":"Select a cuboid (click it), then press a button.","Chọn hết frame này":"Select all on this frame","Copy các cuboid sang frame…":"Copy cuboids to frame…","Copy {0} cuboid từ frame {1} sang frame:":"Copy {0} cuboids from frame {1} to frame:","Cuboid mới tự đặt xuống đất":"New cuboids snap to the ground","Cuboid đang khoá (lock): mở khoá rồi làm lại":"The cuboid is locked: unlock it and try again","Công cụ 3D":"3D tools","Cả nhóm nếu đã chọn nhóm, không thì mọi cuboid của frame":"The group if one is selected, otherwise every cuboid on the frame","Cỡ / độ sáng: dùng nút Point cloud có sẵn của trang (trên khung Perspective).":"Size / brightness: use the site's own Point cloud button (above the Perspective view).","Cỡ điểm ":"Point size ","Dán hiệu chỉnh camera (JSON), mỗi camera một mục đặt theo tên camera: K là ma trận nội 3×3, T là ma trận 4×4 đổi toạ độ point cloud sang toạ độ camera (x phải, y xuống, z trước). Thêm D nếu ống kính méo, model \"fisheye\" nếu là mắt cá, width / height là cỡ ảnh lúc hiệu chỉnh.":"Paste the camera calibration (JSON), one entry per camera named after the camera: K is the 3×3 intrinsic matrix, T is the 4×4 matrix from point-cloud to camera coordinates (x right, y down, z forward). Add D for lens distortion, model \"fisheye\" for fisheye lenses, width / height for the image size used in calibration.","Dán hiệu chỉnh camera để chiếu đúng":"Paste the camera calibration for an accurate projection","Frame này không có cuboid.":"This frame has no cuboids.","Frame đích không hợp lệ.":"Invalid target frame.","Giữ label, thuộc tính, vị trí; Ctrl+Z để hoàn tác":"Keeps label, attributes, position; Ctrl+Z to undo","Hiện tất cả điểm":"Show all points","Hiệu chỉnh lỗi: {0}":"Calibration error: {0}","Hiệu chỉnh…":"Calibration…","Khoá chọn khi rê chuột":"Keep selection while hovering","Không tìm thấy cuboid ở frame này":"Cuboid not found on this frame","Không tìm thấy mặt đất.":"Ground not found.","Không đọc được camera nào: mỗi camera cần K (3×3) và T (4×4).":"No camera could be read: each camera needs K (3×3) and T (4×4).","Không đọc được các keyframe của track":"Could not read the track's keyframes","Kéo cạnh cuboid ở Top/Side/Front":"Drag cuboid edges in Top/Side/Front","Lưu hiệu chỉnh":"Save calibration","Lỗi: {0}":"Error: {0}","Màu gốc":"Original colors","Màu theo độ cao":"Color by height","Màu điểm":"Point color","Nhóm: chưa có (Shift + bấm cuboid để thêm)":"Group: empty (Shift + click a cuboid to add)","Nhóm: {0} cuboid":"Group: {0} cuboids","Shift + bấm cuboid: thêm / bỏ khỏi nhóm. Xoay, đặt xuống đất, chỉ giữ điểm, copy làm cho cả nhóm.":"Shift + click a cuboid: add to / remove from the group. Rotate, put on ground, only points around and copy act on the whole group.","Thu nhỏ":"Minimize","Track đang outside ở frame này: chuyển tới frame track còn hiện rồi làm lại":"The track is outside on this frame: go to a frame where it is visible and try again","Vòng khoảng cách":"Distance rings","Xoay Perspective nhìn về phía đầu xe rồi bấm: tô đúng tên camera đang nhìn":"Turn the Perspective view toward the vehicle front, then press: the camera you look through gets highlighted","Xoay cả track (mọi keyframe)":"Rotate the whole track (all keyframes)","Điểm trắng":"White points","Đã copy {0} cuboid sang frame {1} (nhớ lưu).":"Copied {0} cuboids to frame {1} (remember to save).","Đã lưu hiệu chỉnh {0} camera: {1}":"Saved calibration for {0} cameras: {1}","Đã thoát chế độ bay":"Left fly mode","Đã xoay {0} cho {1} cuboid. Ctrl+Z để hoàn tác (mỗi cuboid một lần)":"Rotated {0} on {1} cuboids. Ctrl+Z to undo (once per cuboid)","Đã xoay {0} cho {1} keyframe của track #{2}{3}":"Rotated {0} on {1} keyframes of track #{2}{3}","Đã xoay {0}. Ctrl+Z để hoàn tác":"Rotated {0}. Ctrl+Z to undo","Đã xoá hiệu chỉnh camera.":"Camera calibration removed.","Đã đặt cuboid #{0} xuống đất (z = {1})":"Put cuboid #{0} on the ground (z = {1})","Đã đặt {0} cuboid xuống đất":"Put {0} cuboids on the ground","Đã đổi #{0} shape → track #{1}: tua các frame sau để chỉnh khung, đặt outside khi vật ra khỏi tầm nhìn. Ctrl+S để lưu.":"Changed #{0} shape → track #{1}: step through later frames to adjust the box, set outside when the object leaves the view. Ctrl+S to save.","Đã đổi #{0} track → shape #{1}. Ctrl+S để lưu.":"Changed #{0} track → shape #{1}. Ctrl+S to save.","Đóng":"Close","Đầu xe = {0}° (lưu cho trang này).":"Vehicle front = {0}° (saved for this site).","Đặt cuboid xuống mặt đất":"Put cuboid on the ground","Đặt hướng đầu xe = hướng đang nhìn":"Set vehicle front = current view direction","Đổi Shape ↔ Track":"Switch Shape ↔ Track","Đổi đầu cuboid, giữ khung (Alt+R)":"Flip the cuboid heading, keep the box (Alt+R)","Độ sáng ":"Brightness ","Ẩn (hiện lại bằng phím tắt, mặc định Alt+M; đổi ở Cài đặt panel)":"Hide (show again with the shortcut, Alt+M by default; change it in panel Settings)","Ẩn các điểm ở xa cuboid đang chọn (cách 1 m)":"Hide points away from the selected cuboid (1 m margin)"}};
+  const I18N_DATA = {"codes":{},"strings":{" (bỏ qua {0} keyframe khoá)":" (skipped {0} locked keyframes)","Bay: chuột nhìn · WASD · Q/E · Shift · Z/Esc thoát":"Fly: mouse to look · WASD · Q/E · Shift · Z/Esc to exit","Bán kính (m), cách nhau bằng dấu phẩy":"Radii (m), comma-separated","Bỏ nhóm":"Clear group","Chiếu cuboid lên ảnh camera":"Project cuboids onto camera images","Chuột nhìn, WASD đi, Q/E lên xuống, Shift nhanh, Z/Esc thoát":"Mouse to look, WASD to move, Q/E down/up, Shift faster, Z/Esc to exit","Chưa chọn cuboid.":"No cuboid selected.","Chưa chọn cuboid: bấm vào cuboid (hoặc chọn ở danh sách bên phải)":"No cuboid selected: click a cuboid (or pick one in the list on the right)","Chưa vào job 3D":"Not in a 3D job","Chế độ bay (Z)":"Fly mode (Z)","Chỉ giữ điểm quanh cuboid":"Only points around cuboid","Chỉ giữ điểm quanh cuboid #{0}":"Showing only points around cuboid #{0}","Chỉ giữ điểm quanh {0} cuboid":"Showing only points around {0} cuboids","Chọn cuboid (bấm vào nó ở khung 3D) trước khi vẽ hộp.":"Select a cuboid (click it in the 3D view) before drawing a box.","Chọn cuboid (bấm vào nó) rồi bấm nút.":"Select a cuboid (click it), then press a button.","Chọn cuboid ở khung 3D rồi kéo hộp quanh đúng vật đó trên ảnh camera.":"Select a cuboid in the 3D view, then drag a box around that same object in a camera image.","Chọn hết frame này":"Select all on this frame","Copy các cuboid sang frame…":"Copy cuboids to frame…","Copy {0} cuboid từ frame {1} sang frame:":"Copy {0} cuboids from frame {1} to frame:","Cuboid mới tự đặt xuống đất":"New cuboids snap to the ground","Cuboid đang khoá (lock): mở khoá rồi làm lại":"The cuboid is locked: unlock it and try again","Công cụ 3D":"3D tools","Cả nhóm nếu đã chọn nhóm, không thì mọi cuboid của frame":"The group if one is selected, otherwise every cuboid on the frame","Cỡ / độ sáng: dùng nút Point cloud có sẵn của trang (trên khung Perspective).":"Size / brightness: use the site's own Point cloud button (above the Perspective view).","Cỡ điểm ":"Point size ","Dán hiệu chỉnh camera (JSON), mỗi camera một mục đặt theo tên camera: K là ma trận nội 3×3, T là ma trận 4×4 đổi toạ độ point cloud sang toạ độ camera (x phải, y xuống, z trước). Thêm D nếu ống kính méo, model \"fisheye\" nếu là mắt cá, width / height là cỡ ảnh lúc hiệu chỉnh.":"Paste the camera calibration (JSON), one entry per camera named after the camera: K is the 3×3 intrinsic matrix, T is the 4×4 matrix from point-cloud to camera coordinates (x right, y down, z forward). Add D for lens distortion, model \"fisheye\" for fisheye lenses, width / height for the image size used in calibration.","Dán hiệu chỉnh camera để chiếu đúng":"Paste the camera calibration for an accurate projection","Frame này không có cuboid.":"This frame has no cuboids.","Frame đích không hợp lệ.":"Invalid target frame.","Giữ label, thuộc tính, vị trí; Ctrl+Z để hoàn tác":"Keeps label, attributes, position; Ctrl+Z to undo","Hiện tất cả điểm":"Show all points","Hiệu chỉnh lỗi: {0}":"Calibration error: {0}","Hiệu chỉnh…":"Calibration…","Khoá chọn khi rê chuột":"Keep selection while hovering","Không tìm thấy cuboid ở frame này":"Cuboid not found on this frame","Không tìm thấy mặt đất.":"Ground not found.","Không đọc được camera nào: mỗi camera cần K (3×3) và T (4×4).":"No camera could be read: each camera needs K (3×3) and T (4×4).","Không đọc được các keyframe của track":"Could not read the track's keyframes","Kéo cạnh cuboid ở Top/Side/Front":"Drag cuboid edges in Top/Side/Front","Lưu hiệu chỉnh":"Save calibration","Lỗi: {0}":"Error: {0}","Màu gốc":"Original colors","Màu theo độ cao":"Color by height","Màu điểm":"Point color","Nhóm: chưa có (Shift + bấm cuboid để thêm)":"Group: empty (Shift + click a cuboid to add)","Nhóm: {0} cuboid":"Group: {0} cuboids","Shift + bấm cuboid: thêm / bỏ khỏi nhóm. Xoay, đặt xuống đất, chỉ giữ điểm, copy làm cho cả nhóm.":"Shift + click a cuboid: add to / remove from the group. Rotate, put on ground, only points around and copy act on the whole group.","Thu nhỏ":"Minimize","Track đang outside ở frame này: chuyển tới frame track còn hiện rồi làm lại":"The track is outside on this frame: go to a frame where it is visible and try again","Vòng khoảng cách":"Distance rings","Xoay Perspective nhìn về phía đầu xe rồi bấm: tô đúng tên camera đang nhìn":"Turn the Perspective view toward the vehicle front, then press: the camera you look through gets highlighted","Xoay cả track (mọi keyframe)":"Rotate the whole track (all keyframes)","Điểm trắng":"White points","Đã copy {0} cuboid sang frame {1} (nhớ lưu).":"Copied {0} cuboids to frame {1} (remember to save).","Đã lưu hiệu chỉnh {0} camera: {1}":"Saved calibration for {0} cameras: {1}","Đã thoát chế độ bay":"Left fly mode","Đã thêm cặp {0}: cuboid #{1} ↔ {2}.":"Added pair {0}: cuboid #{1} ↔ {2}.","Đã tắt vẽ cặp.":"Pair drawing turned off.","Đã xoay {0} cho {1} cuboid. Ctrl+Z để hoàn tác (mỗi cuboid một lần)":"Rotated {0} on {1} cuboids. Ctrl+Z to undo (once per cuboid)","Đã xoay {0} cho {1} keyframe của track #{2}{3}":"Rotated {0} on {1} keyframes of track #{2}{3}","Đã xoay {0}. Ctrl+Z để hoàn tác":"Rotated {0}. Ctrl+Z to undo","Đã xoá hiệu chỉnh camera.":"Camera calibration removed.","Đã đặt cuboid #{0} xuống đất (z = {1})":"Put cuboid #{0} on the ground (z = {1})","Đã đặt {0} cuboid xuống đất":"Put {0} cuboids on the ground","Đã đổi #{0} shape → track #{1}: tua các frame sau để chỉnh khung, đặt outside khi vật ra khỏi tầm nhìn. Ctrl+S để lưu.":"Changed #{0} shape → track #{1}: step through later frames to adjust the box, set outside when the object leaves the view. Ctrl+S to save.","Đã đổi #{0} track → shape #{1}. Ctrl+S để lưu.":"Changed #{0} track → shape #{1}. Ctrl+S to save.","Đóng":"Close","Đầu xe = {0}° (lưu cho trang này).":"Vehicle front = {0}° (saved for this site).","Đặt cuboid xuống mặt đất":"Put cuboid on the ground","Đặt hướng đầu xe = hướng đang nhìn":"Set vehicle front = current view direction","Đổi Shape ↔ Track":"Switch Shape ↔ Track","Đổi đầu cuboid, giữ khung (Alt+R)":"Flip the cuboid heading, keep the box (Alt+R)","Độ sáng ":"Brightness ","Ẩn (hiện lại bằng phím tắt, mặc định Alt+M; đổi ở Cài đặt panel)":"Hide (show again with the shortcut, Alt+M by default; change it in panel Settings)","Ẩn các điểm ở xa cuboid đang chọn (cách 1 m)":"Hide points away from the selected cuboid (1 m margin)"}};
   // Bộ máy dịch dùng chung cho panel và bảng điều khiển của app. Cách khớp giống hệt backend/i18n/__init__.py.
   // makeI18n({strings: {vi: en}, codes: {vi: 'E_...'}}) -> { tr(text), code(text, status), withCode(msg, code) }
   function makeI18n(data) {
@@ -265,10 +265,45 @@
     const ti = [0, 1, 2].map((r) => -(Rt[3 * r] * t[0] + Rt[3 * r + 1] * t[1] + Rt[3 * r + 2] * t[2]));
     return [Rt[0], Rt[1], Rt[2], ti[0], Rt[3], Rt[4], Rt[5], ti[1], Rt[6], Rt[7], Rt[8], ti[2], 0, 0, 0, 1];
   }
+  // quaternion [w, x, y, z] -> ma trận xoay 3×3 (phẳng)
+  function quatR(q) {
+    const [w, x, y, z] = q.map(Number);
+    return [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
+      2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+      2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
+  }
+  const mul4 = (A, B) => [0, 1, 2, 3].flatMap((r) => [0, 1, 2, 3].map((c) => [0, 1, 2, 3].reduce((t, k) => t + A[4 * r + k] * B[4 * k + c], 0)));
+  // 0.9.17: KITTI calib.txt (P2 / P3 = K·[R|t] của camera đã chỉnh, R0_rect, Tr_velo_to_cam): camera tên image_02 / image_03
+  function parseKitti(text) {
+    const rows = {};
+    for (const line of String(text).split(/\r?\n/)) {
+      const m = /^\s*([A-Za-z0-9_]+)\s*:\s*(.+)$/.exec(line);
+      if (m) rows[m[1]] = m[2].trim().split(/\s+/).map(Number);
+    }
+    const tr = mat4(rows.Tr_velo_to_cam || rows.Tr_velo_cam);
+    if (!tr) return null;
+    const r0 = rows.R0_rect || rows.R_rect || [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    const rect = [r0[0], r0[1], r0[2], 0, r0[3], r0[4], r0[5], 0, r0[6], r0[7], r0[8], 0, 0, 0, 0, 1];
+    const out = {};
+    for (const [key, name] of [['P0', 'image_00'], ['P1', 'image_01'], ['P2', 'image_02'], ['P3', 'image_03']]) {
+      const Pm = rows[key];
+      if (!Pm || Pm.length !== 12) continue;
+      // P = K·[I | b]: b = K⁻¹·cột 4 (độ lệch giữa các camera của KITTI); K tam giác trên
+      const [fx, cx, fy, cy] = [Pm[0], Pm[2], Pm[5], Pm[6]];
+      const bz = Pm[11], by = (Pm[7] - cy * bz) / fy, bx = (Pm[3] - Pm[1] * by - cx * bz) / fx;
+      const shift = [1, 0, 0, bx, 0, 1, 0, by, 0, 0, 1, bz, 0, 0, 0, 1];
+      out[name] = { K: [fx, Pm[1], cx, 0, fy, cy, 0, 0, 1], T: mul4(shift, mul4(rect, tr)) };
+    }
+    return Object.keys(out).length ? out : null;
+  }
   function parseCalib(text) {
     if (!String(text || '').trim()) return { cams: {}, error: '' };
     let data;
-    try { data = JSON.parse(text); } catch (e) { return { cams: {}, error: e.message }; }
+    try { data = JSON.parse(text); } catch (e) {
+      const kitti = parseKitti(text);
+      if (!kitti) return { cams: {}, error: e.message };
+      data = kitti;
+    }
     const src = data && data.cameras && typeof data.cameras === 'object' ? data.cameras : data;
     const cams = {};
     for (const [name, c] of Object.entries(src || {})) {
@@ -280,6 +315,12 @@
       if (!T && R && flat(c.t).length === 3) { const t = flat(c.t); T = [R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1]; }
       const back = mat4(c.cam_to_lidar || c.cam2lidar);
       if (!T && back) T = invRigid(back);
+      // dạng nuScenes: camera_intrinsic + translation + rotation (quaternion w x y z) của camera trong khung lidar / xe
+      if (!K) K = mat3(c.camera_intrinsic);
+      if (!T && flat(c.translation).length === 3 && flat(c.rotation).length === 4) {
+        const R4 = quatR(flat(c.rotation)), t = flat(c.translation);
+        T = invRigid([R4[0], R4[1], R4[2], t[0], R4[3], R4[4], R4[5], t[1], R4[6], R4[7], R4[8], t[2], 0, 0, 0, 1]);
+      }
       if (!K || !T) continue;
       cams[name.toLowerCase()] = { K, T, D: flat(c.D || c.dist || c.distortion).filter(Number.isFinite),
         fisheye: /fish|equidist|kb/i.test(String(c.model || c.distortion_model || '')), w: +c.width || 0, h: +c.height || 0 };
@@ -473,6 +514,7 @@
       for (const c of kids) if (c) n.append(typeof c === 'string' ? tr(c) : c);
       return n;
     };
+    const docked = () => !!document.getElementById('sam3-cvat-assist');
     const panel = el('div', { class: 'la3d' });
     const style = el('style', {});
     // 0.9.16: màu theo DESIGN.md (bảng tối Night Navy, nhấn Review Blue Night), bo 8 / 10 px, icon nét 1.8 px
@@ -491,7 +533,8 @@
       + '.la3d-ring{position:fixed;z-index:9997;pointer-events:none;font:600 11px/1 system-ui,sans-serif;padding:2px 4px;border-radius:6px;'
       + 'background:#0e1a36cc;transform:translate(-50%,-50%);white-space:nowrap}.la3d-proj{position:fixed;z-index:9997;pointer-events:none}';
     const status = el('div', { class: 'mut', style: 'margin-top:6px', text: 'Chọn cuboid (bấm vào nó) rồi bấm nút.' });
-    const toast = (msg) => { status.textContent = tr(msg); };
+    let lastMsg = '';
+    const toast = (msg) => { lastMsg = tr(msg); status.textContent = lastMsg; };
     const btn = (text, title, fn) => el('button', { type: 'button', text, title, onclick: fn });
     const check = (text, key, after) => el('label', {}, el('input', { type: 'checkbox', checked: !!opt[key], 'data-key': key,
       onchange: (e) => { opt[key] = e.target.checked; saveOpt(); if (after) after(); } }), text);
@@ -552,7 +595,7 @@
       el('button', { type: 'button', class: 'ib', title: 'Ẩn (hiện lại bằng phím tắt, mặc định Alt+M; đổi ở Cài đặt panel)', onclick: () => toggle(true) }, ico('x')));
     // 0.9.14: ẩn / hiện như Alt+P của panel: chỉ ẩn bảng, các chức năng (màu điểm, khoá chọn...) vẫn chạy
     const toggle = (hide) => { panel.hidden = hide === undefined ? !panel.hidden : hide; LS.set('hidden', panel.hidden); };
-    on(document, 'la3d-toggle', () => toggle());
+    on(document, 'la3d-toggle', () => { if (!docked()) toggle(); });   // 0.9.17: nằm trong panel thì panel tự mở tab
     panel.append(head, body);
     document.head.appendChild(style);
     document.body.appendChild(panel);
@@ -909,13 +952,13 @@
     });
 
     // ---- copy mọi cuboid của frame này sang frame khác ----
-    async function copyCuboids() {
+    async function copyCuboids(target) {
       const ann = st.getState().annotation;
       const job = ann.job.instance;
       const from = ann.player.frame.number;
       const cuboids = ann.annotations.states.filter((s) => s.shapeType === 'cuboid' && !s.outside && (!group.size || group.has(s.clientID)));
       if (!cuboids.length) { toast('Frame này không có cuboid.'); return; }
-      const to = Number(prompt(tr(`Copy ${cuboids.length} cuboid từ frame ${from} sang frame:`), String(from + 1)));
+      const to = target !== undefined ? Number(target) : Number(prompt(tr(`Copy ${cuboids.length} cuboid từ frame ${from} sang frame:`), String(from + 1)));
       if (!Number.isInteger(to) || to === from || !ann.job.frameNumbers.includes(to)) { toast('Frame đích không hợp lệ.'); return; }
       const ObjectState = cuboids[0].constructor;
       await job.annotations.put(cuboids.map((s) => new ObjectState({ attributes: s.attributes, points: [...s.points], occluded: s.occluded,
@@ -1058,14 +1101,21 @@
     const projCanvases = new Map();                          // ảnh camera trên trang -> canvas vẽ đè
     function saveCalib() {
       const got = parseCalib(calibBox.value);
-      if (got.error) { toast(`Hiệu chỉnh lỗi: ${got.error}`); return; }
+      if (got.error) { calib.error = got.error; toast(`Hiệu chỉnh lỗi: ${got.error}`); return; }
       const all = LS.get('calib', {});
       all[location.host] = calibBox.value.trim();
       LS.set('calib', all);
       calib = got; calibRev++;
+      calibBox.value = calibBox.value.trim();
       const names = Object.keys(got.cams);
       if (names.length && !opt.project) { opt.project = true; saveOpt(); const box = panel.querySelector('input[data-key=project]'); if (box) box.checked = true; }
       toast(names.length ? `Đã lưu hiệu chỉnh ${names.length} camera: ${names.join(', ')}` : 'Đã xoá hiệu chỉnh camera.');
+    }
+    const camId = (name) => String(name || '').toLowerCase().replace(/\d{4,}/g, '');
+    function calibName(name) {
+      let best = null;
+      for (const k of Object.keys(calib.cams)) if ((name.includes(k) || camId(name).includes(k)) && (!best || k.length > best.length)) best = k;
+      return best;
     }
     function contextImages() {
       return [...document.querySelectorAll('.cvat-context-image-header')].map((hd) => {
@@ -1075,10 +1125,51 @@
       }).filter(Boolean);
     }
     function calibFor(name) {
-      let best = null;
-      for (const k of Object.keys(calib.cams)) if (name.includes(k) && (!best || k.length > best.length)) best = k;
+      const best = calibName(name);
       return best ? calib.cams[best] : null;
     }
+
+    // ---- 0.9.17: tự hiệu chỉnh bằng tay: chọn một cuboid rồi kéo hộp quanh đúng vật đó trên ảnh camera = một cặp.
+    // Đủ 5–8 cặp mỗi camera (trải trái / phải / gần / xa) thì panel gửi lên backend tính K, T. ----
+    let pairMode = false;
+    const pairs = LS.get('pairs', {})[location.host] || [];
+    const savePairs = () => { const all = LS.get('pairs', {}); all[location.host] = pairs.slice(-200); LS.set('pairs', all); };
+    function imgPoint(img, ev) {
+      const r = img.getBoundingClientRect();
+      const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height;
+      let sx = r.width / nw, sy = r.height / nh, ox = 0, oy = 0;
+      if (getComputedStyle(img).objectFit === 'contain') { const k = Math.min(sx, sy); ox = (r.width - nw * k) / 2; oy = (r.height - nh * k) / 2; sx = sy = k; }
+      return [Math.max(0, Math.min(nw, (ev.clientX - r.left - ox) / sx)), Math.max(0, Math.min(nh, (ev.clientY - r.top - oy) / sy)), nw, nh];
+    }
+    on(document, 'mousedown', (ev) => {
+      if (!pairMode || ev.button !== 0) return;
+      const hit = contextImages().find(({ img }) => { const r = img.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom; });
+      if (!hit) return;
+      const c = ctx();
+      const s = isCuboid(c.state) ? c.state : null;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      if (!s) { toast('Chọn cuboid (bấm vào nó ở khung 3D) trước khi vẽ hộp.'); emitState(true); return; }
+      const a = imgPoint(hit.img, ev);
+      const x0 = ev.clientX, y0 = ev.clientY;
+      const frame = document.body.appendChild(el('div', { style: 'position:fixed;z-index:9999;border:2px dashed #ffd400;pointer-events:none' }));
+      const move = (e) => Object.assign(frame.style, { left: `${Math.min(x0, e.clientX)}px`, top: `${Math.min(y0, e.clientY)}px`,
+        width: `${Math.abs(e.clientX - x0)}px`, height: `${Math.abs(e.clientY - y0)}px` });
+      const up = (e) => {
+        window.removeEventListener('mousemove', move, true);
+        window.removeEventListener('mouseup', up, true);
+        frame.remove();
+        const b = imgPoint(hit.img, e);
+        const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])].map((v) => Math.round(v * 10) / 10);
+        if (box[2] - box[0] < 4 || box[3] - box[1] < 4) return;
+        pairs.push({ camera: hit.name.trim(), box, w: a[2], h: a[3], points: s.points.slice(0, 9).map(Number), frame: c.frame, id: s.clientID });
+        savePairs();
+        toast(`Đã thêm cặp ${pairs.length}: cuboid #${s.clientID} ↔ ${hit.name.trim()}.`);
+        emitState(true);
+      };
+      move(ev);
+      window.addEventListener('mousemove', move, true);
+      window.addEventListener('mouseup', up, true);
+    }, true);
     function updateProjection() {
       const now = performance.now();
       if (now - projAt < 150) return;
@@ -1216,6 +1307,55 @@
       cam.lookAt(cam.position.clone().add(fwd));
     }
 
+    // ---- 0.9.17: nằm trong panel (phương án A). Panel gửi lệnh qua 'la3d-cmd', script gửi trạng thái qua 'la3d-state'
+    // (chuỗi JSON: qua được sandbox của Tampermonkey). Không có panel thì bảng nổi như cũ. ----
+    let stateSig = '', stateAt = 0;
+    function stateNow() {
+      const c = ctx();
+      const s = isCuboid(c.state) ? c.state : null;
+      const p = s ? s.points.map(Number) : null;
+      return { active: true, docked: docked(), opt: Object.assign({}, opt), site: siteControls(), frame: c.frame,
+        sel: s ? { id: s.clientID, label: (s.label && s.label.name) || '', size: [p[6], p[7], p[8]].map((v) => Math.round(v * 100) / 100),
+          dist: Math.round(Math.hypot(p[0], p[1]) * 10) / 10, track: isTrack(s), lock: !!s.lock } : null,
+        group: [...group], isolated: isolated !== null, fly: fly.on, front: fronts[location.host] || 0, msg: lastMsg,
+        pairMode, pairs,
+        calib: { cams: Object.keys(calib.cams), error: calib.error || '',
+          images: contextImages().map((x) => ({ image: x.name.trim().slice(0, 60), cam: calibName(x.name) })) } };
+    }
+    function emitState(force) {
+      const now = performance.now();
+      if (!force && now - stateAt < 250) return;
+      stateAt = now;
+      const sig = JSON.stringify(stateNow());
+      if (force || sig !== stateSig) { stateSig = sig; document.dispatchEvent(new CustomEvent('la3d-state', { detail: sig })); }
+    }
+    const COMMANDS = {
+      opt: (key, value) => {
+        if (!(key in opt)) return;
+        opt[key] = value;
+        saveOpt();
+        const box = panel.querySelector(`input[data-key=${key}]`);
+        if (box) box.checked = !!value;
+        if (key === 'color') colorSel.value = value;
+        if (key === 'radii') radii.value = value;
+        applyPoints();
+      },
+      rotate: (delta) => rotate(Number(delta)), ground: () => toGround(), convert: () => convertType(), isolate: () => toggleIsolate(),
+      copy: (to) => copyCuboids(to), fly: () => setFly(!fly.on), front: () => setFront(), selectAll: () => selectAll(), clearGroup: () => clearGroup(),
+      calib: (text) => { calibBox.value = String(text || ''); saveCalib(); }, state: () => {},
+      pairMode: (onOff) => { pairMode = !!onOff; toast(pairMode ? 'Chọn cuboid ở khung 3D rồi kéo hộp quanh đúng vật đó trên ảnh camera.' : 'Đã tắt vẽ cặp.'); },
+      pairClear: () => { pairs.splice(0); savePairs(); }, pairUndo: () => { pairs.pop(); savePairs(); },
+    };
+    on(document, 'la3d-cmd', (ev) => {
+      let m = null;
+      try { m = JSON.parse(ev.detail); } catch (e) { return; }
+      const fn = m && COMMANDS[m.cmd];
+      if (!fn) return;
+      Promise.resolve(fn(...(m.args || []))).finally(() => emitState(true));
+      emitState(true);
+    });
+    cleanups.push(() => document.dispatchEvent(new CustomEvent('la3d-state', { detail: JSON.stringify({ active: false }) })));
+
     // ---- vòng lặp: trang tạo đám điểm mới mỗi lần đổi frame ----
     let raf = 0, lastCloud = null, lastSite = null, lastPaint = 0;
     (function loop() {
@@ -1227,7 +1367,8 @@
       updateHighlight();
       updateFly();
       // 0.9.16: phần mới chạy riêng: lỗi ở một phần (trang đổi cấu trúc) không làm dừng các công cụ khác
-      for (const fn of [trackGroup, ringLabels, updateProjection]) {
+      panel.style.display = docked() ? 'none' : '';                 // 0.9.17: có panel thì dùng tab Công cụ của panel
+      for (const fn of [trackGroup, ringLabels, updateProjection, emitState]) {
         try { fn(); } catch (err) { if (!fn.failed) { fn.failed = true; console.error('[Label Assist 3D]', err); } }
       }
       raf = requestAnimationFrame(loop);

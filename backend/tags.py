@@ -6,6 +6,9 @@ Chỉ đoán những gì đo được từ chính ảnh, không cần model:
   - camera: ảnh fisheye (vòng ảnh giữa bốn góc tối) hay camera thường. Hướng của fisheye bạn chọn;
   - camera_blocked: ảnh gần như một màu.
 Các thuộc tính khác (weather, source...) tool để giá trị mặc định và đánh dấu "bạn chọn".
+0.9.17: có SigLIP 2 (thành phần tuỳ chọn) thì với các thuộc tính đó tool
+  - điền theo các frame bạn đã chốt trông giống frame này (cùng camera, >= 3 frame đồng ý), hoặc
+  - đoán theo chữ (zero-shot: "ảnh có weather là rain?") và LUÔN để bạn kiểm (ô vàng).
 """
 from __future__ import annotations
 
@@ -114,9 +117,20 @@ def _value(rule: str, values: list[str], image: np.ndarray, cache: dict, filenam
     return None, ""
 
 
-def suggest(image: np.ndarray, cfgs: list[dict], guess: Optional[Callable] = None, filename: str = "") -> list[dict]:
+LOOK_MIN, LOOK_PURITY = 3, 0.8          # 0.9.17: số frame trông giống đồng ý tối thiểu để tự điền
+
+
+def look_prompt(attr: str, value: str) -> str:
+    """Câu tiếng Anh cho SigLIP (học bằng chữ thường): 'a photo where the weather is light rain.'"""
+    clean = lambda s: " ".join(str(s).replace("_", " ").replace("-", " ").split()).lower()  # noqa: E731
+    return f"a photo where the {clean(attr)} is {clean(value)}."
+
+
+def suggest(image: np.ndarray, cfgs: list[dict], guess: Optional[Callable] = None, filename: str = "",
+            look: Optional[dict] = None) -> list[dict]:
     """guess(label, attr) -> (giá trị, nguồn) | None: giá trị học từ tên file / chuỗi ảnh bạn đã chốt (0.9.5).
-    Có giá trị học được thì dùng nó trước luật đo ảnh."""
+    Có giá trị học được thì dùng nó trước luật đo ảnh.
+    look (0.9.17, SigLIP): {"learned": (label, attr) -> (giá trị, số đồng ý, số gần) | None, "probs": [câu] -> [xác suất]}."""
     out, cache = [], {}
     for cfg in cfgs:
         rules = cfg.get("tag_rules") or {}
@@ -134,6 +148,19 @@ def suggest(image: np.ndarray, cfgs: list[dict], guess: Optional[Callable] = Non
                 continue
             rule = rules.get(name) or _rule_by_name(name, values)
             value, note = _value(rule, values, image, cache, filename) if rule != "manual" else (None, "")
+            if value is None and look and len(values) >= 2:
+                hint = look["learned"](cfg["name"], name) if look.get("learned") else None
+                if hint and hint[0] in values and hint[1] >= LOOK_MIN and hint[1] / max(1, hint[2]) >= LOOK_PURITY:
+                    value, note = hint[0], f"học từ {hint[1]} frame bạn đã chốt trông giống frame này"
+                    learned[name] = "look"
+                elif look.get("probs"):
+                    p = [float(x) for x in look["probs"]([look_prompt(name, v) for v in values])]
+                    k = int(np.argmax(p))
+                    share = p[k] / max(1e-9, sum(p))
+                    attrs[norm(name)] = values[k]
+                    notes[name] = f"SigLIP đoán {values[k]} ({share:.0%} so với các giá trị khác): kiểm lại"
+                    review.append(name)
+                    continue
             if note:
                 notes[name] = note
             if value is not None:

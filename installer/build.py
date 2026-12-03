@@ -316,6 +316,11 @@ def main() -> None:
             "detector": {"url": DETECTOR_URL, "sha256": sha256(detector), "size": detector.stat().st_size},
             "reid": {"repo": "facebook/dinov2-small", "revision": "main", "approx_size": 90_000_000},
             "depth": {"repo": "depth-anything/Depth-Anything-V2-Small-hf", "revision": "main", "approx_size": 100_000_000},
+            # 0.9.17: model tuỳ chọn mới (tải khi bạn bấm Tải ở trang Thành phần)
+            "siglip": {"repo": "google/siglip2-base-patch16-224", "revision": "main", "approx_size": 1_600_000_000},
+            "samhq": {"repo": "syscv-community/sam-hq-vit-base", "revision": "main", "approx_size": 380_000_000},
+            "semseg": {"repo": "facebook/mask2former-swin-large-mapillary-vistas-semantic", "revision": "main", "approx_size": 880_000_000},
+            "depthl": {"repo": "depth-anything/Depth-Anything-V2-Large-hf", "revision": "main", "approx_size": 1_350_000_000},
             "wholebody": {"url": WHOLEBODY_URL, "sha256": sha256(wholebody), "size": wholebody.stat().st_size,
                           "filename": "rtmw-wholebody.zip", "zip_member": wb_member},
             "rtdetr": {"url": RTDETR_URL, "sha256": RTDETR_SHA256, "size": RTDETR_SIZE},

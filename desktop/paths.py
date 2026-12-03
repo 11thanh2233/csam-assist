@@ -39,6 +39,10 @@ class Paths:
         self.detector = self.models / "fasterrcnn_mobilenet_v3_large_fpn_coco.pth"   # trọng số khởi đầu cho model riêng (0.9.4)
         self.reid = self.models / "dinov2-small"                 # 0.9.6: nhận lại người
         self.depth = self.models / "depth-anything-v2-small"     # 0.9.6: độ sâu
+        self.depthl = self.models / "depth-anything-v2-large"    # 0.9.17: độ sâu bản lớn (chỉ nghiên cứu)
+        self.siglip = self.models / "siglip2-base"               # 0.9.17: tag / biển báo theo chữ
+        self.samhq = self.models / "sam-hq-vit-base"             # 0.9.17: viền mịn
+        self.semseg = self.models / "mask2former-mapillary"      # 0.9.17: phân vùng đường (chỉ nghiên cứu)
         self.wholebody = self.models / "rtmw-wholebody.onnx"     # 0.9.6: pose toàn thân
         self.rtdetr = self.models / "rtdetr_r18vd.onnx"          # 0.9.8: lọc rác job 3D bằng ảnh camera
         self.downloads = self.data / "downloads"

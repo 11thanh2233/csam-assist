@@ -131,6 +131,9 @@ class DesktopApp:
         if not self.setup_mode:
             try:
                 self.api.check_update()          # mỗi lần mở app (và mỗi ngày nếu để mở lâu), tắt được trong bảng điều khiển
+                n = self.api.update_notice("tray")
+                if n["show"]:                    # 0.9.17: chỉ báo khi có bản mới chưa cài; không có gì thì im lặng
+                    self.notify("Có bản mới " + n["version"], "Mở bảng điều khiển: Cài đặt → Cập nhật.")
             except Exception:  # noqa: BLE001
                 log.exception("Kiểm bản mới lỗi")
 
@@ -148,10 +151,11 @@ class DesktopApp:
             return None
         return res if isinstance(res, str) else res[0]
 
-    def _pick_onnx_file(self):
+    def _pick_onnx_file(self, suffixes=(".onnx",)):
         fd = getattr(self.webview, "FileDialog", None)
         kind = getattr(fd, "OPEN", None) or self.webview.OPEN_DIALOG
-        res = self.control.create_file_dialog(kind, file_types=("ONNX (*.onnx)",))
+        pattern = ";".join(f"*{s}" for s in suffixes)
+        res = self.control.create_file_dialog(kind, file_types=(("ONNX" if suffixes == (".onnx",) else "Model") + f" ({pattern})",))
         if not res:
             return None
         return res if isinstance(res, str) else res[0]

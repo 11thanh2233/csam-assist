@@ -70,6 +70,12 @@ class Settings:
         self.reid_model = os.getenv("SAM3_REID_MODEL", "facebook/dinov2-small")
         self.depth_model = os.getenv("SAM3_DEPTH_MODEL", "depth-anything/Depth-Anything-V2-Small-hf")
         self.wholebody_model = Path(os.getenv("SAM3_WHOLEBODY_MODEL") or str(ROOT / "models" / "rtmw-wholebody.onnx"))
+        # 0.9.17: model tuỳ chọn mới (đều chỉ nạp khi dùng): SigLIP 2 (tag / biển báo theo chữ)
+        self.siglip_model = os.getenv("SAM3_SIGLIP_MODEL", "google/siglip2-base-patch16-224")
+        self.samhq_model = os.getenv("SAM3_SAMHQ_MODEL", "syscv-community/sam-hq-vit-base")       # viền mịn
+        self.semseg_model = os.getenv("SAM3_SEMSEG_MODEL", "facebook/mask2former-swin-large-mapillary-vistas-semantic")
+        self.gaze_model = Path(os.getenv("SAM3_GAZE_MODEL") or str(ROOT / "models" / "l2cs-gaze360.pkl"))     # file bạn chọn
+        self.lane_onnx = Path(os.getenv("SAM3_LANE_ONNX") or str(ROOT / "models" / "ufldv2.onnx"))          # file bạn chọn
         # 0.9.8: bộ dò vật 2D cho job 3D (RT-DETR r18vd COCO, Apache-2.0): lọc box 3D không phải xe / người
         self.rtdetr_model = Path(os.getenv("SAM3_RTDETR_MODEL") or str(ROOT / "models" / "rtdetr_r18vd.onnx"))
         # 0.9.9: SAM3 ở job 3D (đối chiếu ảnh camera khi chưa có RT-DETR). auto: nạp khi VRAM trống đủ;

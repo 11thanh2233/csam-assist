@@ -274,6 +274,7 @@ class ControlApi:
         self._updater = U.Updater(paths.downloads / "update")
         self._update_info: dict = self._settings.data.get("update_cache") or {}
         self._update_checked = False           # 0.9.16: kiểm một lần mỗi lần mở app, sau đó tối đa một lần mỗi ngày
+        self._update_noticed: set = set()      # 0.9.17: đã báo bản mới qua đâu trong lần mở app này ('tray' / 'ui')
         self._pick_folder: Optional[Callable[[], Optional[str]]] = None
         self._pick_file: Optional[Callable[[bool, str], Optional[str]]] = None      # (lưu?, tên gợi ý) -> đường dẫn
         self._pick_onnx_file: Optional[Callable[[], Optional[str]]] = None           # 0.9.7: hộp chọn file .onnx
@@ -379,6 +380,16 @@ class ControlApi:
         info["current"] = __version__
         info["notes"] = changelog.pick_lang(info.get("notes") or "", self._lang())
         return info
+
+    def update_notice(self, where="ui"):
+        """0.9.17: có cần báo bản mới không (mỗi nơi báo một lần mỗi lần mở app). Chỉ báo khi có bản mới hơn bản đang
+        chạy, bạn chưa bấm "Bỏ qua bản này"; đang mới nhất hay kiểm lỗi thì không báo gì."""
+        info = self._update_view()
+        if not info.get("available") or info.get("skipped") or where in self._update_noticed:
+            return {"show": False}
+        self._update_noticed.add(where)
+        ready = bool(self._updater.p.get("ready")) and self._updater.p.get("version") == info.get("version")
+        return {"show": True, "version": info.get("version", ""), "ready": ready, "auto": bool(info.get("auto"))}
 
     def set_auto_update(self, on):
         self._settings.data["auto_update_check"] = bool(on)
@@ -570,11 +581,14 @@ class ControlApi:
         bật lại để nhận đường dẫn mới."""
         if kind not in ONNX_FILE_KINDS:
             return {"ok": False, "message": "Loại model không hỗ trợ."}
-        src = self._pick_onnx_file() if self._pick_onnx_file else None
+        from .components import PICK_SUFFIX
+
+        want = PICK_SUFFIX.get(kind, (".onnx",))
+        src = (self._pick_onnx_file(want) if self._pick_onnx_file else None)
         if not src:
             return {"ok": False, "message": ""}
-        if Path(src).suffix.lower() != ".onnx":
-            return {"ok": False, "message": "Cần chọn file .onnx."}
+        if Path(src).suffix.lower() not in want:
+            return {"ok": False, "message": "Cần chọn file " + " / ".join(want) + "."}
         try:
             info = self._comps.use_onnx(kind, src)
         except Exception as exc:  # noqa: BLE001 - file mất giữa chừng

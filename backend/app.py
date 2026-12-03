@@ -60,6 +60,11 @@ class Runtime:
     reid: Optional[LazyEngine] = None    # nhận lại người (0.9.6)
     depth: Optional[LazyEngine] = None   # độ sâu: ai đứng trước ai (0.9.6)
     wholebody: Optional[LazyEngine] = None   # pose toàn thân 133 điểm (0.9.6)
+    siglip: Optional[LazyEngine] = None      # 0.9.17: SigLIP 2 (tag, biển báo theo chữ)
+    semseg: Optional[LazyEngine] = None      # 0.9.17: Mask2Former Mapillary (vạch kẻ, mặt đường, lề)
+    samhq: Optional[LazyEngine] = None       # 0.9.17: SAM-HQ (viền mịn)
+    gaze: Optional[LazyEngine] = None        # 0.9.17: L2CS-Net (hướng nhìn)
+    lanenet: Optional[LazyEngine] = None     # 0.9.17: UFLDv2 ONNX (làn đường)
 
 
 rt = Runtime()
@@ -73,7 +78,7 @@ async def lifespan(_: FastAPI):
 
     def on_unload() -> None:          # model vừa được nhả: bỏ cả ảnh/embedding đang giữ và các model phụ
         rt.cache.clear()
-        for lazy in (rt.body, rt.face, rt.video, rt.reid, rt.depth, rt.wholebody):
+        for lazy in (rt.body, rt.face, rt.video, rt.reid, rt.depth, rt.wholebody, rt.siglip, rt.semseg, rt.samhq, rt.gaze, rt.lanenet):
             if lazy is not None:
                 lazy.reset()
 
@@ -114,12 +119,21 @@ async def lifespan(_: FastAPI):
                                                  "tư thế người (ViTPose)" if not mock else "tư thế người (giả lập)", 800))
     rt.face = rt.res.register("face", LazyEngine(lambda: create_face(mock, settings.face_model),
                                                  "khuôn mặt (MediaPipe)" if not mock else "khuôn mặt (giả lập)", 200))
-    from .engines.extras import create_depth, create_reid, create_wholebody
+    from .engines.extras import create_depth, create_gaze, create_reid, create_samhq, create_semseg, create_siglip, create_wholebody
 
     rt.reid = rt.res.register("reid", LazyEngine(lambda: create_reid(mock, settings.reid_model, settings.device),
                                                  "nhận lại người (DINOv2)" if not mock else "nhận lại người (giả lập)", 400))
     rt.depth = rt.res.register("depth", LazyEngine(lambda: create_depth(mock, settings.depth_model, settings.device),
                                                    "độ sâu (Depth Anything V2)" if not mock else "độ sâu (giả lập)", 600))
+    rt.siglip = rt.res.register("siglip", LazyEngine(lambda: create_siglip(mock, settings.siglip_model, settings.device),
+                                                     "đọc ảnh theo chữ (SigLIP 2)" if not mock else "đọc ảnh theo chữ (giả lập)", 900))
+    rt.samhq = rt.res.register("samhq", LazyEngine(lambda: create_samhq(mock, settings.samhq_model, settings.device),
+                                                   "viền mịn (SAM-HQ)" if not mock else "viền mịn (giả lập)", 1200))
+    rt.semseg = rt.res.register("semseg", LazyEngine(lambda: create_semseg(mock, settings.semseg_model, settings.device),
+                                                     "phân vùng đường (Mask2Former)" if not mock else "phân vùng đường (giả lập)", 2500))
+    rt.gaze = rt.res.register("gaze", LazyEngine(lambda: create_gaze(mock, settings.gaze_model, settings.device),
+                                                 "hướng nhìn (L2CS-Net)" if not mock else "hướng nhìn (giả lập)", 400))
+    rt.lanenet = rt.res.register("lanenet", LazyEngine(lambda: _load_ufld(mock), "làn đường (UFLDv2 ONNX)", 0))
     rt.wholebody = rt.res.register("wholebody", LazyEngine(lambda: create_wholebody(mock, settings.wholebody_model),
                                                            "pose toàn thân (RTMW)" if not mock else "pose toàn thân (giả lập)", 0))
     if settings.host not in ("127.0.0.1", "localhost") and not settings.api_key:
@@ -238,6 +252,10 @@ class ProposeReq(ResolveReq):
     image_b64: str
     existing: list[dict] = Field(default_factory=list)
     use_custom: bool = False   # dùng model riêng của dự án cho các class đã đạt chuẩn (nhanh hơn SAM3)
+    lane_source: str = "auto"  # 0.9.17: nguồn vạch kẻ: auto | sam3 (auto = model làn riêng > UFLDv2 > Mapillary > SAM3)
+    smooth_lanes: bool = True  # 0.9.17: làm mượt đường tim vạch (nắn mắt cá, fit bậc 2, trộn với frame trước)
+    propagate: dict = Field(default_factory=dict)   # 0.9.17: {frame, image_b64, shapes} lan polygon / mask của frame trước
+    fine_edges: bool = False   # 0.9.17: viền mịn bằng SAM-HQ (thành phần tuỳ chọn) cho label polygon / mask
     use_llm: bool = False      # 0.9.5: cho Claude xem ảnh để duyệt đề xuất, điền thuộc tính, tag, tìm vật sót
     filename: str = ""         # tên file của frame: tool học quy ước tên file (vd _MVL = camera gương trái)
 
@@ -249,6 +267,7 @@ class AttrReviewReq(ResolveReq):
     tags: list[dict] = Field(default_factory=list)     # tag đã có trên frame: {id, label_id, attributes: {tên: giá trị}}
     filename: str = ""
     use_llm: bool = True
+    quality: str = ""          # 0.9.17: mức cấu hình của panel (model ngoại hình / SigLIP chỉ chạy ở mức có model phụ)
 
 
 class InteractiveReq(ResolveReq):
@@ -809,11 +828,26 @@ def propose(req: ProposeReq) -> dict:
             result["warnings"] = result.get("warnings", []) + custom["warnings"]
             result["custom_labels"] = sorted(custom["names"])
         else:
-            result = pipeline.propose(rt.engine, state, image, profile, cfgs, req.existing)
+            result = pipeline.propose(rt.engine, state, image, profile, cfgs, req.existing, refine=_fine_edges(req, image),
+                                      lane_masks=_lane_masks(req, profile, image), smooth_lanes=req.smooth_lanes,
+                                      lane_prev=_lane_prev(req))
+    if req.propagate.get("shapes") and req.propagate.get("image_b64") and profile.get("mode") not in ("keypoints", "semantic"):
+        # 0.9.17: lan nhãn polygon / mask bạn đã chốt ở frame trước (luồng quang học + SAM3 tách lại)
+        from . import propagate as PR
+
+        try:
+            spread, warn = PR.propagate(rt.engine, state, decode_image(req.propagate["image_b64"]), image, req.propagate["shapes"],
+                                        cfgs, profile.get("rules", {}), req.propagate.get("frame"))
+            result["proposals"] = PR.merge(result["proposals"], spread)
+            result.setdefault("warnings", []).extend(warn)
+        except Exception as exc:  # noqa: BLE001 - lan lỗi: vẫn trả gợi ý thường
+            result.setdefault("warnings", []).append(f"Không lan được nhãn từ frame trước: {str(exc)[:160]}")
     # 0.9.15: đo thuộc tính từ ảnh (đèn, biển báo, người trong xe...) cả khi không bật Claude, và điền theo các ví dụ
     # bạn đã chốt giống vật này (cùng camera)
     result["camera_key"] = cam = attr_measure.camera_key(image, req.filename)
-    attr_measure.measure(result["proposals"], image, cfgs, rt.engine, state, rt.face, learned=_learned(profile, cam), body=rt.body)
+    attr_measure.measure(result["proposals"], image, cfgs, rt.engine, state, rt.face, learned=_learned(profile, cam), body=rt.body,
+                         embed=_attr_embed(image, req.quality), gaze=_gaze_fn(image), texts=_crop_texts(image, req.quality))
+    _occlusion(result["proposals"], profile, image, req.quality)
     # 0.9.16: luật "không gán" đọc từ guideline của project (vd không gán person / hand cho em bé trong nôi)
     if pipeline.guideline_exclusions(result["proposals"], profile.get("exclude_when"), rt.engine, state, image.shape[:2]):
         result.setdefault("warnings", []).append("Có đề xuất bị bỏ tick theo luật không gán của guideline (cờ Guideline).")
@@ -837,9 +871,167 @@ def _learned(profile: dict, cam: str):
     if not rt.memory:
         return None
     data = rt.memory.load(profile["id"])
-    if not data.get("examples"):
+    if not data.get("examples") and not data.get("emb_examples"):
         return None
-    return lambda label, attr, feat: rt.memory.neighbors(profile["id"], label, attr, cam, feat, data=data)
+    return lambda label, attr, feat, emb=None: rt.memory.neighbors(profile["id"], label, attr, cam, feat, data=data, emb=emb)
+
+
+def _load_ufld(mock: bool):
+    from . import lanes, runtime_tools
+
+    if mock or not settings.lane_onnx.exists():
+        raise RuntimeError("Chưa chọn file ONNX UFLDv2 ở trang Thành phần của app.")
+    providers, _ = runtime_tools.pick_onnx_providers()
+    return lanes.UFLDv2(str(settings.lane_onnx), providers).load()
+
+
+def _lane_masks(req, profile: dict, image: np.ndarray):
+    """0.9.17: nguồn mask cho label lane: model làn riêng (đạt chuẩn) > UFLDv2 (file ONNX) > Mapillary (Mask2Former).
+    Nguồn chưa cài thì bỏ qua (LazyEngine nhớ lỗi, không thử nạp lại mỗi frame)."""
+    if getattr(req, "lane_source", "auto") == "sam3":
+        return None
+    from . import lanes
+
+    def get(lane_cfgs: list[dict]) -> dict:
+        out: dict = {}
+        h, w = image.shape[:2]
+        names = {c["name"]: c["label_id"] for c in lane_cfgs}
+        got = rt.trainer.lane_for(profile["id"]) if rt.trainer and req.use_custom else None
+        if got:
+            from . import lane_model
+
+            for name, m in lane_model.predict(got[0], got[1], image, set(names)).items():
+                n, comp = cv2.connectedComponents(m.astype(np.uint8))
+                parts = [comp == i for i in range(1, n) if int((comp == i).sum()) >= 30]
+                if parts:
+                    out[names[name]] = ("model làn riêng", parts)
+        rest = [c for c in lane_cfgs if c["label_id"] not in out]
+        ufld = rt.lanenet.get() if rest and rt.lanenet is not None and settings.lane_onnx.exists() else None
+        plain = [c for c in rest if c.get("polyline_mode") in (None, "centerline", "edges")
+                 and not any(k in str(c["name"]).lower() for k in ("crosswalk", "zebra", "curb"))]
+        if ufld is not None and plain:
+            masks = lanes.lines_to_masks(ufld.lanes(image), h, w)
+            if masks:
+                out[plain[0]["label_id"]] = ("UFLDv2", masks)
+                rest = [c for c in rest if c is not plain[0]]
+        seg = rt.semseg.get() if rest and rt.semseg is not None and req.quality in DEPTH_QUALITY else None
+        if seg is not None:
+            for lid, masks in lanes.semseg_masks(seg.segment(image), seg.id2label, rest).items():
+                out[lid] = ("Mapillary (Mask2Former)", masks)
+        return out
+    return get
+
+
+def _lane_prev(req) -> Optional[dict]:
+    """Đường lane của frame trước (panel gửi trong propagate.lines) để làm mượt theo thời gian."""
+    lines = (getattr(req, "propagate", None) or {}).get("lines") or []
+    out: dict = {}
+    for ln in lines:
+        pts = ln.get("points") or []
+        if len(pts) >= 4 and ln.get("label_id") is not None:
+            out.setdefault(ln["label_id"], []).append(np.asarray(pts, float).reshape(-1, 2))
+    return out or None
+
+
+def _fine_edges(req, image: np.ndarray):
+    """0.9.17: SAM-HQ (thành phần tuỳ chọn) vẽ lại mask của label polygon / mask theo hộp của SAM3: biên mịn hơn ở chi
+    tiết nhỏ (tóc, dây, bánh xe). Chỉ thay khi mask mới khớp mask cũ (IoU >= 0.6), không thì giữ của SAM3."""
+    if not getattr(req, "fine_edges", False) or rt.samhq is None:
+        return None
+    model = rt.samhq.get()
+    if model is None:
+        return None
+
+    def refine(dets) -> None:
+        todo = [d for d in dets if d.cfg.get("shape") in ("polygon", "mask") and d.mask.ndim == 2 and d.mask.size > 1]
+        if not todo:
+            return
+        masks = model.masks(image, [d.box for d in todo])
+        for d, m in zip(todo, masks):
+            if m is not None and G.mask_iou(m, d.mask.astype(bool)) >= 0.6:
+                d.mask = m
+    return refine
+
+
+def _occlusion(props: list[dict], profile: dict, image: np.ndarray, quality: str) -> None:
+    """0.9.17: occluded theo điểm bị che (pipeline.occlusion_scores). Có model độ sâu thì sửa ai trước ai sau; đặt
+    occluded chỉ khi đã học được ngưỡng từ nhãn bạn chốt (đủ ví dụ, đủ đúng), kèm cờ để bạn kiểm."""
+    todo = [p for p in props if p.get("occ_score")]
+    if not todo:
+        return
+    if quality in DEPTH_QUALITY and rt.depth is not None and any(p.get("occ_by") for p in todo):
+        model = rt.depth.get()
+        if model is not None:
+            from .engines.extras import box_closeness
+
+            depth = model.depth(image)
+            for p in todo:
+                me, other = box_closeness(depth, p["bbox"]), box_closeness(depth, p["occ_by"]) if p.get("occ_by") else None
+                if me is not None and other is not None and me > other + 0.05:     # vật này mới là vật ở trước
+                    p["occ_score"] = 0.0
+    mem = rt.memory.load(profile["id"]) if rt.memory else None
+    for p in todo:
+        got = rt.memory.occ_threshold(profile["id"], p["label_name"], mem) if mem else None
+        if not got:
+            continue
+        thr, acc, n = got
+        p["occluded"] = p["occ_score"] >= thr
+        p["occ_how"] = "learned"
+        pipeline.add_flag(p.setdefault("flags", []), "ATTRIBUTE_CHECK",
+                          f"occluded = {'có' if p['occluded'] else 'không'}: bị che {p['occ_score']:.0%}, ngưỡng {thr:.0%} học từ "
+                          f"{n} nhãn bạn đã chốt (đúng {acc:.0%}).")
+
+
+def _tag_look(image: np.ndarray, profile: dict, cam: str, quality: str, tag_cfgs: list[dict], mem: Optional[dict]) -> Optional[dict]:
+    """0.9.17: SigLIP 2 cho tag của frame: véc-tơ ảnh (học theo frame trông giống, cùng camera) + đoán theo chữ.
+    Chỉ khi có tag có thuộc tính và ở mức cấu hình có model phụ (hoặc model đã nạp); chưa cài thì bỏ qua."""
+    if not tag_cfgs or rt.siglip is None or not any(c.get("label_attributes") for c in tag_cfgs):
+        return None
+    if not (quality in REID_QUALITY or (not quality and rt.siglip.loaded)):
+        return None
+    model = rt.siglip.get()
+    if model is None:
+        return None
+    raw = model.image_emb([image])
+    emb = attr_measure.project_emb(raw[0])
+    learned = None
+    if rt.memory and mem and mem.get("emb_examples"):
+        learned = lambda label, attr: rt.memory.neighbors(profile["id"], label, attr, cam, None, data=mem, emb=emb)  # noqa: E731
+    return {"emb": emb, "learned": learned, "probs": lambda texts: model.probs(raw, texts)[0]}
+
+
+def _gaze_fn(image: np.ndarray):
+    """0.9.17: L2CS-Net (bạn chọn file trọng số ở trang Thành phần): chỉ khi đã có file."""
+    if rt.gaze is None or not settings.gaze_model.exists():
+        return None
+    model = rt.gaze.get()
+    return (lambda box: model.gaze(image, box)) if model is not None else None
+
+
+def _crop_texts(image: np.ndarray, quality: str = ""):
+    """0.9.17: SigLIP trên phần ảnh của một vật (loại biển báo theo chữ)."""
+    if rt.siglip is None or not (quality in REID_QUALITY or (not quality and rt.siglip.loaded)):
+        return None
+    model = rt.siglip.get()
+    if model is None:
+        return None
+    from .engines.extras import _crop
+
+    def texts(box, prompts):
+        crop = _crop(image, box)
+        if crop.size == 0:
+            return []
+        return model.probs(model.image_emb([crop]), prompts)[0]
+    return texts
+
+
+def _attr_embed(image: np.ndarray, quality: str = ""):
+    """0.9.17: véc-tơ ngoại hình (DINOv2) của từng vật để học thuộc tính theo vật trông giống. Chỉ ở mức cấu hình có
+    DINOv2 (hoặc model đã nạp sẵn); chưa cài thành phần thì bỏ qua, điền như cũ."""
+    if rt.reid is None or not (quality in REID_QUALITY or (not quality and rt.reid.loaded)):
+        return None
+    model = rt.reid.get()
+    return (lambda boxes: model.embed(image, boxes)) if model is not None else None
 
 
 @app.post("/attributes/review", dependencies=[Depends(require_key)])
@@ -864,11 +1056,13 @@ def attributes_review(req: AttrReviewReq) -> dict:
     # 0.9.15: đo lại thuộc tính từ ảnh, không cần Claude (model chỉ chạy khi có thuộc tính cần nó)
     cam = attr_measure.camera_key(image, req.filename)
     attr_measure.measure(props, image, cfgs, rt.engine, lambda: image_state(req.image_b64)[1], rt.face, overwrite=True,
-                         learned=_learned(profile, cam), body=rt.body)
+                         learned=_learned(profile, cam), body=rt.body, embed=_attr_embed(image, getattr(req, "quality", "")),
+                         gaze=_gaze_fn(image), texts=_crop_texts(image, getattr(req, "quality", "")))
     tag_cfgs = [c for c in cfgs if c["shape"] == "tag" and c["enabled"] and c["supported"]]
     mem = rt.memory.load(profile["id"]) if rt.memory else None
     guess = (lambda label, attr: rt.memory.token_guess(profile["id"], label, attr, req.filename, mem)) if mem and req.filename else None
-    tags = tagrules.suggest(image, tag_cfgs, guess=guess, filename=req.filename) if tag_cfgs else []
+    look = _tag_look(image, profile, cam, getattr(req, "quality", ""), tag_cfgs, mem)
+    tags = tagrules.suggest(image, tag_cfgs, guess=guess, filename=req.filename, look=look) if tag_cfgs else []
     warnings, llm = [], {"used": False}
     if req.use_llm and (props or tag_cfgs):
         if rt.judge is None or not rt.judge.available():
@@ -897,8 +1091,9 @@ def attributes_review(req: AttrReviewReq) -> dict:
                 for k, v in p["attributes"].items() if before.get(k) != v]
         if diff:
             changes.append({"id": p["id"], "label_id": p["label_id"], "label_name": p["label_name"], "bbox": p["bbox"], "attrs": diff,
-                            "feat": p.get("attr_feat") or {}})
-    kinds = {str(p["id"]): {"kind": p.get("attr_kind") or {}, "feat": p.get("attr_feat") or {}, "bbox": p["bbox"]} for p in props}
+                            "feat": p.get("attr_feat") or {}} | ({"emb": p["attr_emb"]} if p.get("attr_emb") else {}))
+    kinds = {str(p["id"]): {"kind": p.get("attr_kind") or {}, "feat": p.get("attr_feat") or {}, "emb": p.get("attr_emb"), "bbox": p["bbox"]}
+             for p in props}
     have = {t.get("label_id"): t for t in req.tags}
     tag_out = []
     for t in tags:
@@ -910,6 +1105,7 @@ def attributes_review(req: AttrReviewReq) -> dict:
             tag_out.append({"label_id": t["label_id"], "label_name": t["label_name"], "id": (have.get(t["label_id"]) or {}).get("id"),
                             "attrs": diff, "values": t["attributes"], "review": t.get("review") or [], "notes": t.get("notes") or {}})
     return {"changes": changes, "tags": tag_out, "checked": len(props), "warnings": warnings, "llm": llm, "camera_key": cam,
+            "tag_emb": look["emb"] if look else None,
             "kinds": kinds}
 
 
@@ -935,8 +1131,11 @@ def propose_mixed(req: ProposeReq, profile: dict, cfgs: list[dict], image: np.nd
         result["warnings"] = result.get("warnings", []) + kp["warnings"]
     mem = rt.memory.load(profile["id"]) if rt.memory else None
     guess = (lambda label, attr: rt.memory.token_guess(profile["id"], label, attr, req.filename, mem)) if mem and req.filename else None
-    result["tags"] = tagrules.suggest(image, [c for c in cfgs if c["shape"] == "tag" and c["enabled"] and c["supported"]],
-                                      guess=guess, filename=req.filename)
+    tag_cfgs = [c for c in cfgs if c["shape"] == "tag" and c["enabled"] and c["supported"]]
+    look = _tag_look(image, profile, attr_measure.camera_key(image, req.filename), req.quality, tag_cfgs, mem)
+    result["tags"] = tagrules.suggest(image, tag_cfgs, guess=guess, filename=req.filename, look=look)
+    if look:
+        result["tag_emb"] = look["emb"]
     result["seconds"] = round(time.time() - started, 2)
     return result
 
@@ -1091,13 +1290,15 @@ def custom_proposals(req: ProposeReq, profile: dict, cfgs: list[dict], image: np
     h, w = image.shape[:2]
     dets = []
     state = None
-    for name, box, score in custom_model.predict(model, meta, image, set(targets), 0.3):
+    for name, box, score, own in custom_model.predict(model, meta, image, set(targets), 0.3, with_masks=True):
         cfg = targets[name]
         if score < cfg["threshold"]:
             continue
         box = G.clamp_box(box, w, h)
         mask = np.zeros((1, 1), bool)
-        if cfg["shape"] != "rectangle":
+        if cfg["shape"] != "rectangle" and own is not None and own.any():
+            mask = G.clean_mask(own)                # 0.9.17: model riêng có đầu mask: dùng mask của nó
+        elif cfg["shape"] != "rectangle":
             if state is None:
                 _, state = image_state(req.image_b64)
             found = rt.engine.segment_box(state, box, None, 0.3, None)
@@ -1118,7 +1319,8 @@ def custom_proposals(req: ProposeReq, profile: dict, cfgs: list[dict], image: np
 class CustomSample(BaseModel):
     key: str
     image_b64: str
-    boxes: list[dict] = Field(default_factory=list)       # [{label_id, bbox:[x1,y1,x2,y2]}]
+    boxes: list[dict] = Field(default_factory=list)       # [{label_id, bbox:[x1,y1,x2,y2], poly?}]
+    lines: list[dict] = Field(default_factory=list)       # 0.9.17: [{label_id, points}] polyline lane cho model làn riêng
 
 
 class CustomAddReq(ResolveReq):
@@ -1135,9 +1337,12 @@ def custom_add(req: CustomAddReq) -> dict:
     names = {l["id"]: l["name"] for l in labels}
     samples = []
     for smp in req.samples:
-        boxes = [{"label": names[b["label_id"]], "bbox": b["bbox"]} for b in smp.boxes if b.get("label_id") in names and len(b.get("bbox") or []) == 4]
-        if boxes:
-            samples.append((smp.key, decode_image(smp.image_b64), boxes))
+        boxes = [{"label": names[b["label_id"]], "bbox": b["bbox"]} | ({"poly": b["poly"]} if len(b.get("poly") or []) >= 6 else {})
+                 for b in smp.boxes if b.get("label_id") in names and len(b.get("bbox") or []) == 4]
+        lines = [{"label": names[x["label_id"]], "points": x["points"]} for x in smp.lines
+                 if x.get("label_id") in names and len(x.get("points") or []) >= 4]
+        if boxes or lines:
+            samples.append((smp.key, decode_image(smp.image_b64), boxes, lines))
     return {"profile_id": profile["id"], "dataset": rt.custom.add_samples(profile["id"], samples)}
 
 
@@ -1149,7 +1354,10 @@ def custom_info(req: ResolveReq) -> dict:
     meta = rt.custom.meta(profile["id"])
     if meta and "explain" not in meta:          # model huấn luyện bằng bản cũ: giải thích lại
         meta = dict(meta, explain=custom_model.explain(meta))
+    from . import lane_model
+
     return {"profile_id": profile["id"], "dataset": rt.custom.dataset_info(profile["id"]), "model": meta,
+            "lanes": lane_model.meta_of(rt.custom, profile["id"]),
             "training": rt.trainer.status(), "has_base": bool(custom_model.base_weights())}
 
 
@@ -1495,7 +1703,7 @@ def _enter_3d() -> list[str]:
     """0.9.7: dọn VRAM trước khi chạy 3D. Nhả model phụ 2D đang giữ GPU (pose, mặt, SAM3 Video, re-ID, độ sâu, pose toàn
     thân) để (a) 3D có chỗ, (b) không còn luồng 2D tranh CUDA context với luồng 3D — nguyên nhân `cudaErrorIllegalAddress`.
     SAM3 ảnh được giữ nếu đang nạp sẵn (cần cho đối chiếu camera); không bao giờ nạp mới ở đây."""
-    released = release_for_3d([rt.body, rt.face, rt.video, rt.reid, rt.depth, rt.wholebody])
+    released = release_for_3d([rt.body, rt.face, rt.video, rt.reid, rt.depth, rt.wholebody, rt.siglip, rt.semseg, rt.samhq, rt.gaze, rt.lanenet])
     if released:
         log.info("Job 3D: đã nhả %s để dành VRAM.", ", ".join(released))
     return released
@@ -1528,8 +1736,14 @@ def _lidar_setup(req: ResolveReq) -> tuple[dict, dict, dict, dict]:
             if p:
                 prompts[l["id"]] = str(p)
     names = {l["id"]: l["name"] for l in labels}
+    from . import calib as calib_mod
+
+    kt = calib_mod.parse(mine.get("calib_text") or "")       # 0.9.17: hiệu chỉnh K, T bạn dán / chọn file ở tab Công cụ
+    if kt:
+        rule["kt"] = kt
     return profile, rule, {k: [tuple(map(tuple, r)) for r in v] for k, v in table.items()}, \
-        {"wanted": wanted, "names": names, "prompts": prompts, "calib": mine.get("cameras") or {}, "offset": mine.get("offset_deg")}
+        {"wanted": wanted, "names": names, "prompts": prompts, "calib": mine.get("cameras") or {}, "offset": mine.get("offset_deg"),
+         "kt": kt}
 
 
 def _read_cloud(item: LidarFrame):
@@ -1735,7 +1949,7 @@ def _camera_check_frame(images, objects, info, rule, offset, vision) -> dict:
 
     names = [n for n, _ in images]
     if vision is not None:
-        rig = camera_rig.build_rig(names, info["calib"], None)
+        rig = camera_rig.build_rig(names, info["calib"], None, info.get("kt"))
         if not rig["cameras"]:
             return {"offset": offset, "note": "Không nhận ra tên camera (CAM_FRONT, CAM_BACK...). Nhập hướng camera ở tab Label."}
         allowed = {lidar_vision.COCO_FOR_3D[k] for k in info["wanted"] if k in lidar_vision.COCO_FOR_3D} or None
@@ -1832,12 +2046,12 @@ def _llm_judge_frame(llm, objects, images, info, rule, offset, req) -> str:
     profile, _rule, _table, _info = _lidar_setup(req)
     names = info["names"]
     tracks, cams = [], {}
-    rig = camera_rig.build_rig([n for n, _ in images], info["calib"], None) if images else {"cameras": []}
+    rig = camera_rig.build_rig([n for n, _ in images], info["calib"], None, info.get("kt")) if images else {"cameras": []}
     for o in objects:
         tracks.append({"id": o["id"], "center": o["center"], "size": o["size"], "yaw": o.get("yaw", 0.0),
                        "points": o.get("points", 0), "cls": o.get("cls"), "label_name": names.get(o["label_id"]),
                        "start": 0, "end": 0, "flags": o.get("flags") or [], "checked": o.get("checked", True)})
-        p = camera_rig.project(o["center"], o["size"], rig["cameras"], float(offset or 0.0)) if rig["cameras"] else None
+        p = camera_rig.project(o["center"], o["size"], rig["cameras"], float(offset or 0.0), float(o.get("yaw") or 0.0)) if rig["cameras"] else None
         img = dict(images).get(p["camera"]) if p else None
         if img is not None:
             h, w = img.shape[:2]
@@ -1924,6 +2138,99 @@ def lidar_learn_sizes(req: LidarSizesReq) -> dict:
     return {"sizes": rt.memory.record_lidar_sizes(profile["id"], req.job_id, rows)}
 
 
+# --------------------------- 0.9.17: tự hiệu chỉnh camera (K, T) ---------------------------
+class CalibFitReq(ResolveReq):
+    cuboids: list[dict] = Field(default_factory=list, max_length=400)   # [{label_id, points: [x, y, z, rx, ry, rz, l, w, h, ...]}]
+    context_b64: str = ""                                               # zip ảnh camera của frame (tool tự ghép)
+    pairs: list[dict] = Field(default_factory=list, max_length=200)     # [{camera, box, w, h, points}] cặp bạn vẽ
+
+
+def _calib_dets(name: str, img: np.ndarray, info: dict, vision) -> list[dict]:
+    """Vật 2D trên ảnh camera để ghép với cuboid: bộ dò ONNX (RT-DETR) nếu có, không thì SAM3 theo prompt của label."""
+    from . import lidar, lidar_vision
+
+    keys = sorted({k for k in info["wanted"]})
+    if vision is not None:
+        to_key = {lidar_vision.COCO_FOR_3D[k]: k for k in keys if k in lidar_vision.COCO_FOR_3D}
+        return [{"box": d["box"], "label": to_key[d["coco_id"]], "score": d["score"]} for d in vision.detect(img) or []
+                if d.get("coco_id") in to_key]
+    ok, _why = _sam3_for_3d()
+    if not ok:
+        return []
+    state = rt.engine.encode(img)
+    out = []
+    for k in keys:
+        lid = info["wanted"][k]
+        prompt = info["prompts"].get(lid) or lidar.class_key(info["names"].get(lid, k))
+        for inst in rt.engine.segment_text(state, str(prompt), 0.35):
+            b = G.mask_bbox(inst.mask.astype(bool))
+            if b and (b[3] - b[1]) > 0.02 * img.shape[0]:
+                out.append({"box": [float(v) for v in b], "label": k, "score": float(inst.score)})
+    return out
+
+
+@app.post("/lidar/calib/fit", dependencies=[Depends(require_key)])
+def lidar_calib_fit(req: CalibFitReq) -> dict:
+    """0.9.17: tính K, T cho từng camera khi bộ dữ liệu không kèm file hiệu chỉnh. Hai nguồn cặp (cuboid, hộp 2D):
+    cặp bạn vẽ (Công cụ 3D) hoặc tool tự ghép cuboid đã đánh ở frame này với vật thấy trên ảnh camera. Trả JSON hiệu
+    chỉnh để bạn xem sai số rồi mới dùng; không ghi gì vào CVAT."""
+    from . import calib, camera_rig, lidar, lidar_assist
+
+    _profile, _rule, _table, info = _lidar_setup(req)
+    names_by_id = info["names"]
+    cuboids = []
+    for c in req.cuboids:
+        p = [float(v) for v in (c.get("points") or [])[:9]]
+        if len(p) == 9 and c.get("label_id") in names_by_id:
+            cuboids.append({"center": p[:3], "size": p[6:9], "yaw": p[5], "label": lidar.class_key(names_by_id[c["label_id"]])})
+    by_cam: dict[str, list] = {}
+    for p in req.pairs:
+        pts = [float(v) for v in (p.get("points") or [])[:9]]
+        if len(pts) == 9 and len(p.get("box") or []) == 4 and p.get("w") and p.get("h"):
+            by_cam.setdefault(str(p.get("camera") or ""), []).append(
+                {"center": pts[:3], "size": pts[6:9], "yaw": pts[5], "box": [float(v) for v in p["box"]], "w": int(p["w"]), "h": int(p["h"])})
+    images = []
+    if req.context_b64 and cuboids:
+        try:
+            images = lidar_assist.read_context(base64.b64decode(req.context_b64.split(",", 1)[-1]))
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=400, detail=f"Ảnh camera lỗi: {str(exc)[:160]}") from exc
+    names = sorted(set(by_cam) | {n for n, _ in images})
+    if not names:
+        raise HTTPException(status_code=400, detail="Cần cặp bạn vẽ, hoặc cuboid đã đánh kèm ảnh camera của frame.")
+    rig = camera_rig.build_rig(names, info["calib"], None)
+    guess = {c["name"]: c for c in rig["cameras"]}
+    path = _onnx2d_path()
+    vision = _get_vision2d(path) if path else None
+    if vision is not None and not getattr(vision, "ready", True):
+        vision = None
+    out, cams = [], {}
+    for name in names:
+        g = guess.get(name) or {"yaw": 0.0, "fov": 90.0}
+        if by_cam.get(name):
+            ps = by_cam[name]
+            w, h = ps[0]["w"], ps[0]["h"]
+            tries = [calib.fit(ps, w, h, calib.from_yaw(g["yaw"] + d, g["fov"], w, h)) for d in (0, -20, 20, -40, 40)]
+            got = min(tries, key=lambda r: (not r["ok"], r["residual_px"] if r["residual_px"] is not None else 1e9))
+            source = "pairs"
+        else:
+            img = dict(images)[name]
+            h, w = img.shape[:2]
+            got = calib.auto_fit(cuboids, _calib_dets(name, img, info, vision), w, h, g["yaw"], g["fov"])
+            source = "auto"
+        row = {"camera": name, "source": source, "pairs": got.get("pairs", 0), "residual_px": got.get("residual_px"),
+               "fov_deg": got.get("fov_deg"), "ok": bool(got.get("ok")), "note": got.get("note", "")}
+        if got.get("cam") is not None and got.get("ok"):
+            # tên ảnh có số frame / timestamp: bỏ dãy >= 4 chữ số (Công cụ 3D khớp tên theo cùng cách)
+            key = re.sub(r"\d{4,}", "", re.sub(r"\.(jpe?g|png|bmp)$", "", name.rsplit("/", 1)[-1].lower())).strip("_-. ") or name.lower()
+            cams[key] = got["cam"]
+            row["key"] = key
+        out.append(row)
+    rt.res.after_heavy()
+    return {"cameras": out, "calib_text": calib.to_json(cams) if cams else "",
+            "note": "Mắt cá (fisheye): tool chưa tự tính được; cần file hiệu chỉnh." if not cams else ""}
+
+
 # --------------------------- 0.9.7: phiên 3D theo lô (/lidar/v2/session/*) ---------------------------
 def _session_of(sid: str, req) -> tuple[Any, dict, dict, dict, Any]:
     """Nạp phiên + profile. Lỗi khi session_id sai hoặc phiên đã bị dọn.
@@ -1965,7 +2272,7 @@ def lidar_v2_init(req: LidarSessionInitReq) -> dict:
             except Exception as exc:  # noqa: BLE001
                 sess.errors.append(f"frame {item.frame} ảnh camera lỗi: {str(exc)[:120]}")
         lidar_session.add_frames(sess, [(item.frame, pts)], {item.frame: ctx} if ctx else {})
-    rig = camera_rig.build_rig(sorted(cam_names), info["calib"], None) if cam_names else {"cameras": [], "source": "none", "notes": []}
+    rig = camera_rig.build_rig(sorted(cam_names), info["calib"], None, info.get("kt")) if cam_names else {"cameras": [], "source": "none", "notes": []}
     rule["cameras"] = camera_rig.to_panel(rig) if rig["cameras"] else None
     rule["camera_meta"] = None
     summary = sess.summary(gpu_info(), {"source": rig["source"], "notes": rig["notes"], "preset": rig.get("preset")})
@@ -2025,7 +2332,7 @@ def lidar_v2_vision(sid: str, req: LidarSessionStepReq) -> dict:
     if not getattr(vision, "ready", False):
         return {"session_id": sess.id, "skipped": f"bộ dò vật 2D không nạp được: {vision.error or '?'}"}
     cams = sorted({n for ctx in sess.contexts.values() for n, _ in ctx})
-    rig = camera_rig.build_rig(cams, sess.rule.get("cameras") or {}, sess.rule.get("camera_meta"))
+    rig = camera_rig.build_rig(cams, sess.rule.get("cameras") or {}, sess.rule.get("camera_meta"), sess.rule.get("kt"))
     offset = req.offset_deg if req.offset_deg is not None else sess.rule.get("offset_deg")
     try:
         return lidar_session.run_vision(sess, vision, rig, offset, req.limit)
@@ -2175,9 +2482,9 @@ def _lidar_predict(sess):
         sess.errors.append(f"model 3D ONNX không dùng được, dùng hình học: {model.error or '?'}")
         return None
 
-    def predict(points):
+    def predict(points, sweeps=None):
         try:
-            return lidar_onnx.detect(model, points, sess.labels, sess.rule)
+            return lidar_onnx.detect(model, points, sess.labels, sess.rule, sweeps=sweeps)
         except Exception as exc:  # noqa: BLE001
             sess.errors.append(f"model 3D lỗi, frame này dùng hình học: {type(exc).__name__}: {str(exc)[:100]}")
             return lidar.detect(points, sess.labels, sess.table, sess.rule, debug=False)

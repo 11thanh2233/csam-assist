@@ -155,14 +155,14 @@ def test_onnx_components_plan_pick_and_never_block_setup(tmp_path):
 
     model = tmp_path / "rtdetr.onnx"
     model.write_bytes(b"onnx")
-    api._pick_onnx_file = lambda: str(model)
+    api._pick_onnx_file = lambda *_: str(model)
     be.state = "running"
     r = api.pick_onnx("onnx2d")
     assert r["ok"] and be.restarted == 1, r
     assert comps.installed("onnx2d") and comps.plan(["onnx2d"], Gpu())["onnx2d"]["action"] == "none"
     assert comps.backend_env()["SAM3_ONNX2D_PATH"] == str(model)
     assert comps.status()["onnx2d"]["installed"] and comps.status()["onnx2d"]["path"] == str(model)
-    api._pick_onnx_file = lambda: str(tmp_path / "x.txt")
+    api._pick_onnx_file = lambda *_: str(tmp_path / "x.txt")
     assert not api.pick_onnx("onnx3d")["ok"]
     assert not api.pick_onnx("torch")["ok"]
     api.remove_component("onnx2d")

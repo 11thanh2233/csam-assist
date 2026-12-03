@@ -7,6 +7,7 @@ Các trường hợp không chắc được gắn cờ theo đúng bảng Issue 
 from __future__ import annotations
 
 import logging
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any, Optional
@@ -44,6 +45,8 @@ class Det:
     box: list[float]
     flags: list[dict] = field(default_factory=list)
     occluded: bool = False
+    occ_score: Optional[float] = None       # 0.9.17: phần khung bị vật gần hơn che (0..1)
+    occ_by: Optional[list] = None           # khung của vật che nhiều nhất
 
 
 def add_flag(flags: list[dict], code: str, message: str) -> None:
@@ -166,6 +169,33 @@ def mark_occluded(dets: list[Det], rules: dict) -> None:
                 break
 
 
+def occlusion_scores(dets: list[Det]) -> None:
+    """0.9.17: điểm bị che của từng vật (0..1) = phần mask của các vật ở GẦN camera hơn (mép dưới thấp hơn) nằm trong
+    khung vật này, chia diện tích khung. Chỉ là con số để học: tool chỉ tự đặt occluded khi đã học được ngưỡng từ các
+    nhãn bạn chốt (app.py), độ sâu (nếu có model) sửa lại ai trước ai sau."""
+    for det in dets:
+        if det.mask.ndim != 2 or det.mask.size <= 1:
+            continue
+        h, w = det.mask.shape
+        x1, y1 = max(0, int(det.box[0])), max(0, int(det.box[1]))
+        x2, y2 = min(w, int(math.ceil(det.box[2]))), min(h, int(math.ceil(det.box[3])))
+        if x2 <= x1 or y2 <= y1:
+            continue
+        own = det.mask[y1:y2, x1:x2].astype(bool)
+        cover = np.zeros_like(own)
+        best, by = 0, None
+        for o in dets:
+            if o is det or o.mask.shape != det.mask.shape or o.box[3] <= det.box[3] or G.box_inter(det.box, o.box) <= 0:
+                continue
+            part = o.mask[y1:y2, x1:x2].astype(bool) & ~own
+            n = int(part.sum())
+            if n > best:
+                best, by = n, [round(float(v), 1) for v in o.box]
+            cover |= part
+        det.occ_score = round(float(cover.sum()) / ((x2 - x1) * (y2 - y1)), 3) if by else 0.0
+        det.occ_by = by
+
+
 def object_attributes(det: Det, box: list[float], width: int, height: int, rules: dict, warnings: list[str]) -> dict:
     attrs: dict[str, str] = {}
     trunc = rules.get("truncated") or {}
@@ -203,7 +233,7 @@ def make_proposal(cfg: dict, kind: str, points: list, score: float, bbox: list[f
         "flags": extra.get("flags", []),
         "checked": bool(extra.get("checked", True)),
         "preview": extra.get("preview"),
-    }
+    } | ({"occ_score": extra["occ_score"], "occ_by": extra.get("occ_by")} if extra.get("occ_score") is not None else {})
 
 
 TRUNCATED_NAMES = {"truncated", "truncation", "is truncated", "bi cat", "cat mep", "cut off", "cutoff"}
@@ -252,7 +282,7 @@ def objects_to_proposals(dets: list[Det], width: int, height: int, rules: dict, 
         attrs = object_attributes(det, box, width, height, rules, warnings)
         filled = {k: v for k, v in auto.get(i, {}).items() if k not in attrs}
         attrs.update(filled)
-        common = dict(occluded=det.occluded, attributes=attrs, flags=det.flags)
+        common = dict(occluded=det.occluded, attributes=attrs, flags=det.flags, occ_score=det.occ_score, occ_by=det.occ_by)
         shape = det.cfg["shape"]
         if shape == "rectangle":
             adjust = det.cfg.get("box_adjust")
@@ -1024,8 +1054,12 @@ def finalize(proposals: list[dict]) -> list[dict]:
 
 
 def propose(
-    engine: Engine, state: Any, image: np.ndarray, profile: dict, cfgs: list[dict], existing: list[dict],
+    engine: Engine, state: Any, image: np.ndarray, profile: dict, cfgs: list[dict], existing: list[dict], refine=None,
+    lane_masks=None, smooth_lanes: bool = False, lane_prev: Optional[dict] = None,
 ) -> dict:
+    """0.9.17: refine(dets): sửa mask của vật trước khi thành polygon (SAM-HQ viền mịn).
+    lane_masks(cfg lane) -> {label_id: (nguồn, [mask])}: mask vạch từ model làn / UFLDv2 / Mapillary thay cho prompt
+    chữ của SAM3 ở các label đó. smooth_lanes: làm mượt đường tim vạch (lanes.smooth), lane_prev = đường của frame trước."""
     started = time.time()
     height, width = image.shape[:2]
     rules = profile.get("rules", {})
@@ -1038,12 +1072,33 @@ def propose(
     else:
         dedup = rules.get("dedup") or {}
         ground_cfgs = [c for c in active if c.get("strategy") == "ground" and c["role"] == "object"]
-        dets = detect(engine, state, [c for c in active if c["role"] in ("object", "lane") and c not in ground_cfgs], warnings=warnings)
+        extra_lanes: dict = {}
+        if lane_masks is not None and any(c["role"] == "lane" for c in active):
+            try:
+                extra_lanes = {k: v for k, v in (lane_masks([c for c in active if c["role"] == "lane"]) or {}).items() if v and v[1]}
+            except Exception as exc:  # noqa: BLE001 - nguồn vạch phụ lỗi: SAM3 làm như cũ
+                warnings.append(f"Không dùng được nguồn vạch kẻ phụ: {str(exc)[:120]}")
+        dets = detect(engine, state, [c for c in active if c["role"] in ("object", "lane") and c not in ground_cfgs
+                                      and c["label_id"] not in extra_lanes], warnings=warnings)
+        for c in active:
+            if c["label_id"] in extra_lanes:
+                src, masks = extra_lanes[c["label_id"]]
+                for m in masks:
+                    box = G.mask_bbox(m)
+                    if box:
+                        dets.append(Det(c, m, 0.6, src, box, [{"code": "UNCERTAIN_CLASS", "message":
+                                                              f"Vạch lấy từ {src}: màu / nét đứt đo lại từ ảnh, kiểm label."}]))
         dets = suppress(dets, float(dedup.get("iou", 0.6)), float(dedup.get("class_margin", 0.15)))
         dets = merge_regions(dets, width, height)
         objects = [d for d in dets if d.cfg["role"] == "object"]
         rider_split(objects, rules, cfg_by_name)
+        if refine is not None:
+            try:
+                refine(objects)
+            except Exception as exc:  # noqa: BLE001 - viền mịn lỗi: giữ mask của SAM3
+                warnings.append(f"Không làm viền mịn được (SAM-HQ): {str(exc)[:120]}")
         mark_occluded(objects, rules)
+        occlusion_scores(objects)
         lane_dets = [d for d in dets if d.cfg["role"] == "lane"]
         # Vạch nằm trong vùng crosswalk là sọc của crosswalk, không phải vạch làn.
         region_name = norm((rules.get("lane") or {}).get("exclusive_region_label", ""))
@@ -1070,6 +1125,10 @@ def propose(
             lane_dets = [d for d in lane_dets if d.cfg.get("strategy") == "region"
                          or np.count_nonzero(d.mask & area) < 0.5 * max(np.count_nonzero(d.mask), 1)]
         lane_items = build_lanes(lane_dets, image, rules, cfg_by_name)
+        if smooth_lanes and lane_items:
+            from . import lanes as lanes_mod
+
+            lanes_mod.smooth(lane_items, fisheye_circle(image), width, height, lane_prev)
         proposals = objects_to_proposals(objects, width, height, rules, warnings)
         lane_props = lanes_to_proposals(lane_items, width, height)
         lane_attributes(lane_props, lane_items, image, width)

@@ -7,6 +7,8 @@
   toàn thân  RTMW (OpenMMLab RTMPose whole-body, Apache-2.0, chạy ONNX trên CPU): 133 điểm COCO-WholeBody
              (thân 17, bàn chân 6, mặt 68, mỗi bàn tay 21), dùng cho skeleton có điểm tay / chân và để biết
              hộp bàn tay là tay trái hay tay phải của ai.
+  SigLIP 2   (0.9.17, google/siglip2-base-patch16-224, Apache-2.0): ảnh và chữ chung một không gian. Đoán tag của
+             frame / loại biển báo theo chữ (zero-shot, luôn để bạn kiểm), và cho véc-tơ ảnh để học theo frame trông giống.
 Không có model (chưa cài thành phần): tool chạy như cũ và báo một dòng.
 """
 from __future__ import annotations
@@ -259,6 +261,273 @@ class MockWholeBody:
 
 
 # -------------------------------------------------------------- dùng chung ---
+# ---------------------------------------------------------- SigLIP 2 ---
+
+
+class SigLIPEngine:
+    name = "siglip2"
+
+    def __init__(self, model_id: str, device: str = "auto"):
+        self.model_id, self.requested_device = model_id, device
+        self.lock = threading.Lock()
+        self._text: dict[str, np.ndarray] = {}
+
+    def load(self) -> "SigLIPEngine":
+        _offline_guard(self.model_id, "Đọc ảnh theo chữ (SigLIP 2)")
+        import torch
+        from transformers import AutoModel, AutoProcessor
+
+        self.torch = torch
+        self.device = resolve_device(self.requested_device)
+        self.dtype = torch.float16 if self.device == "cuda" else torch.float32
+        self.processor = AutoProcessor.from_pretrained(self.model_id)
+        self.model = AutoModel.from_pretrained(self.model_id, torch_dtype=self.dtype).to(self.device).eval()
+        self.scale = float(self.model.logit_scale.exp().item())
+        self.bias = float(self.model.logit_bias.item()) if getattr(self.model, "logit_bias", None) is not None else 0.0
+        return self
+
+    def _cast(self, inputs):
+        return {k: (v.to(self.device, self.dtype) if v.is_floating_point() else v.to(self.device)) for k, v in inputs.items()}
+
+    def image_emb(self, images: list[np.ndarray]) -> np.ndarray:
+        """Véc-tơ đã chuẩn hoá của từng ảnh (N, D)."""
+        from PIL import Image
+
+        if not images:
+            return np.zeros((0, 1), np.float32)
+        with self.lock, self.torch.no_grad():
+            inputs = self.processor(images=[Image.fromarray(np.ascontiguousarray(x)) for x in images], return_tensors="pt")
+            f = self.model.get_image_features(**self._cast(inputs))
+            f = self.torch.nn.functional.normalize(f.float(), dim=-1)
+        return f.cpu().numpy()
+
+    def text_emb(self, texts: list[str]) -> np.ndarray:
+        missing = [t for t in dict.fromkeys(texts) if t not in self._text]
+        if missing:
+            with self.lock, self.torch.no_grad():
+                inputs = self.processor(text=[t.lower() for t in missing], padding="max_length", max_length=64, return_tensors="pt")
+                f = self.model.get_text_features(**self._cast(inputs))
+                f = self.torch.nn.functional.normalize(f.float(), dim=-1).cpu().numpy()
+            self._text.update(zip(missing, f))
+        return np.stack([self._text[t] for t in texts])
+
+    def probs(self, image_embs: np.ndarray, texts: list[str]) -> np.ndarray:
+        """Xác suất (sigmoid, đúng cách SigLIP học) ảnh khớp từng câu: (N, T)."""
+        logits = np.asarray(image_embs, np.float32) @ self.text_emb(texts).T * self.scale + self.bias
+        return 1.0 / (1.0 + np.exp(-logits))
+
+
+class MockSigLIP:
+    """KHÔNG phải model thật: véc-tơ ảnh = màu trung bình theo lưới 4x4; câu nào cũng 0.5."""
+
+    name = "mock"
+
+    def load(self):
+        return self
+
+    def image_emb(self, images):
+        out = []
+        for x in images:
+            h, w = x.shape[:2]
+            v = np.array([x[i * h // 4:(i + 1) * h // 4 or 1, j * w // 4:(j + 1) * w // 4 or 1].reshape(-1, 3).mean(0)
+                          for i in range(4) for j in range(4)], np.float32).ravel()
+            out.append(v / (np.linalg.norm(v) or 1.0))
+        return np.array(out, np.float32)
+
+    def probs(self, image_embs, texts):
+        return np.full((len(image_embs), len(texts)), 0.5, np.float32)
+
+
+# ----------------------------------------------------------- SAM-HQ ---
+
+
+class SamHQEngine:
+    """0.9.17: SAM-HQ (syscv-community/sam-hq-vit-base, Apache-2.0): mask theo hộp, biên mịn hơn SAM ở chi tiết nhỏ."""
+
+    name = "sam-hq"
+
+    def __init__(self, model_id: str, device: str = "auto"):
+        self.model_id, self.requested_device = model_id, device
+        self.lock = threading.Lock()
+
+    def load(self) -> "SamHQEngine":
+        _offline_guard(self.model_id, "Viền mịn (SAM-HQ)")
+        import torch
+        from transformers import SamHQModel, SamHQProcessor
+
+        self.torch = torch
+        self.device = resolve_device(self.requested_device)
+        self.processor = SamHQProcessor.from_pretrained(self.model_id)
+        self.model = SamHQModel.from_pretrained(self.model_id).to(self.device).eval()
+        return self
+
+    def masks(self, image_rgb: np.ndarray, boxes: list[list[float]]) -> list[Optional[np.ndarray]]:
+        from PIL import Image
+
+        if not boxes:
+            return []
+        with self.lock, self.torch.no_grad():
+            inputs = self.processor(Image.fromarray(image_rgb), input_boxes=[[[float(v) for v in b] for b in boxes]],
+                                    return_tensors="pt").to(self.device)
+            out = self.model(**inputs, multimask_output=False)
+            masks = self.processor.image_processor.post_process_masks(
+                out.pred_masks.cpu(), inputs["original_sizes"].cpu(), inputs["reshaped_input_sizes"].cpu())[0]
+        return [m[0].numpy().astype(bool) for m in masks]
+
+
+class MockSamHQ:
+    """KHÔNG phải model thật: mask = hộp."""
+
+    name = "mock"
+
+    def load(self):
+        return self
+
+    def masks(self, image_rgb, boxes):
+        h, w = image_rgb.shape[:2]
+        out = []
+        for x1, y1, x2, y2 in boxes:
+            m = np.zeros((h, w), bool)
+            m[int(y1):int(y2), int(x1):int(x2)] = True
+            out.append(m)
+        return out
+
+
+def create_samhq(mock: bool, model_id: str, device: str):
+    return MockSamHQ().load() if mock else SamHQEngine(model_id, device).load()
+
+
+# ------------------------------------------------- Mapillary (Mask2Former) ---
+
+
+class SemSegEngine:
+    """0.9.17: Mask2Former Swin-L học trên Mapillary Vistas (CC BY-NC-SA: chỉ nghiên cứu): lớp theo pixel của cảnh
+    đường (vạch kẻ, vạch qua đường, lề, mặt đường...)."""
+
+    name = "mask2former-mapillary"
+
+    def __init__(self, model_id: str, device: str = "auto"):
+        self.model_id, self.requested_device = model_id, device
+        self.lock = threading.Lock()
+
+    def load(self) -> "SemSegEngine":
+        _offline_guard(self.model_id, "Phân vùng đường (Mask2Former Mapillary)")
+        import torch
+        from transformers import AutoImageProcessor, Mask2FormerForUniversalSegmentation
+
+        self.torch = torch
+        self.device = resolve_device(self.requested_device)
+        self.processor = AutoImageProcessor.from_pretrained(self.model_id)
+        self.model = Mask2FormerForUniversalSegmentation.from_pretrained(self.model_id).to(self.device).eval()
+        self.id2label = dict(self.model.config.id2label)
+        return self
+
+    def segment(self, image_rgb: np.ndarray) -> np.ndarray:
+        from PIL import Image
+
+        h, w = image_rgb.shape[:2]
+        with self.lock, self.torch.no_grad():
+            inputs = self.processor(images=Image.fromarray(image_rgb), return_tensors="pt").to(self.device)
+            out = self.model(**inputs)
+            seg = self.processor.post_process_semantic_segmentation(out, target_sizes=[(h, w)])[0]
+        return seg.cpu().numpy().astype(np.int32)
+
+
+class MockSemSeg:
+    """KHÔNG phải model thật: dải giữa ảnh là 'Lane Marking - General'."""
+
+    name = "mock"
+    id2label = {0: "Road", 1: "Lane Marking - General"}
+
+    def load(self):
+        return self
+
+    def segment(self, image_rgb):
+        h, w = image_rgb.shape[:2]
+        m = np.zeros((h, w), np.int32)
+        m[h // 2:, w // 2 - 3:w // 2 + 3] = 1
+        return m
+
+
+def create_semseg(mock: bool, model_id: str, device: str):
+    return MockSemSeg().load() if mock else SemSegEngine(model_id, device).load()
+
+
+# --------------------------------------------------------- L2CS-Net (gaze) ---
+
+
+class GazeEngine:
+    """0.9.17: L2CS-Net (ResNet-50, code MIT; trọng số Gaze360 chỉ nghiên cứu, bạn tự tải file .pkl): hướng nhìn của
+    mặt (yaw, pitch theo độ), 90 ngăn 4° từ -180° như bản gốc."""
+
+    name = "l2cs"
+
+    def __init__(self, path: Path, device: str = "auto"):
+        self.path, self.requested_device = Path(path), device
+        self.lock = threading.Lock()
+
+    def load(self) -> "GazeEngine":
+        if not self.path.exists():
+            raise RuntimeError("Chưa chọn file trọng số L2CS-Net (Gaze360, .pkl) ở trang Thành phần của app.")
+        import torch
+        import torchvision
+
+        self.torch = torch
+        self.device = resolve_device(self.requested_device)
+        state = torch.load(str(self.path), map_location="cpu", weights_only=True)
+        state = {k.replace("module.", "", 1): v for k, v in (state.get("state_dict", state)).items()}
+        net = torchvision.models.resnet50(weights=None)
+        net.fc = torch.nn.Identity()
+        net.load_state_dict({k: v for k, v in state.items() if not k.startswith("fc")}, strict=False)
+        bins = state["fc_yaw_gaze.weight"].shape[0]
+        self.yaw, self.pitch = torch.nn.Linear(2048, bins), torch.nn.Linear(2048, bins)
+        self.yaw.load_state_dict({"weight": state["fc_yaw_gaze.weight"], "bias": state["fc_yaw_gaze.bias"]})
+        self.pitch.load_state_dict({"weight": state["fc_pitch_gaze.weight"], "bias": state["fc_pitch_gaze.bias"]})
+        self.net = net.to(self.device).eval()
+        self.yaw, self.pitch = self.yaw.to(self.device).eval(), self.pitch.to(self.device).eval()
+        self.idx = torch.arange(bins, dtype=torch.float32, device=self.device)
+        self.model = self.net
+        return self
+
+    def gaze(self, image_rgb: np.ndarray, box: list[float]) -> Optional[tuple[float, float]]:
+        """(yaw, pitch) độ của mặt trong hộp (theo quy ước L2CS). None khi hộp quá nhỏ."""
+        import cv2
+
+        x1, y1, x2, y2 = box
+        if min(x2 - x1, y2 - y1) < 12:
+            return None
+        pad = 0.1 * max(x2 - x1, y2 - y1)
+        crop = _crop(image_rgb, [x1 - pad, y1 - pad, x2 + pad, y2 + pad])
+        if crop.size == 0:
+            return None
+        x = cv2.resize(crop, (448, 448)).astype(np.float32) / 255.0
+        x = (x - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]
+        with self.lock, self.torch.no_grad():
+            t = self.torch.from_numpy(x.transpose(2, 0, 1)[None].astype(np.float32)).to(self.device)
+            f = self.net(t)
+            yaw = (self.torch.softmax(self.yaw(f), 1)[0] * self.idx).sum() * 4 - 180
+            pitch = (self.torch.softmax(self.pitch(f), 1)[0] * self.idx).sum() * 4 - 180
+        return float(yaw), float(pitch)
+
+
+class MockGaze:
+    name = "mock"
+
+    def load(self):
+        return self
+
+    def gaze(self, image_rgb, box):
+        return 0.0, 0.0
+
+
+def create_gaze(mock: bool, path: Path, device: str):
+    return MockGaze().load() if mock else GazeEngine(path, device).load()
+
+
+def create_siglip(mock: bool, model_id: str, device: str):
+    return MockSigLIP().load() if mock else SigLIPEngine(model_id, device).load()
+
+
 def create_reid(mock: bool, model_id: str, device: str):
     return MockReID().load() if mock else ReIDEngine(model_id, device).load()
 

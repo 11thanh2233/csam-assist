@@ -43,6 +43,13 @@ COMPONENTS = {
     # 0.9.7: model ONNX cho job 3D do bạn chọn file. 0.9.8: CenterPoint được dùng thật để dựng cuboid.
     "onnx2d": {"title": "Bộ dò 2D khác cho job 3D (file ONNX)", "required": False},
     "onnx3d": {"title": "Dò vật 3D LiDAR (CenterPoint ONNX)", "required": False},
+    # 0.9.17: model tuỳ chọn mới. "chỉ nghiên cứu" = trọng số học trên bộ dữ liệu phi thương mại
+    "siglip": {"title": "Đọc ảnh theo chữ: tag, biển báo (SigLIP 2)", "required": False},
+    "samhq": {"title": "Viền mịn cho polygon / mask (SAM-HQ)", "required": False},
+    "semseg": {"title": "Phân vùng đường: vạch kẻ, lề (Mask2Former Mapillary, chỉ nghiên cứu)", "required": False},
+    "depthl": {"title": "Độ sâu bản lớn (Depth Anything V2 Large, chỉ nghiên cứu)", "required": False},
+    "onnxlane": {"title": "Làn đường UFLDv2 (file ONNX của bạn)", "required": False},
+    "gaze": {"title": "Hướng nhìn L2CS-Net (file trọng số của bạn, chỉ nghiên cứu)", "required": False},
 }
 
 # ---------------------------------------------------------------- ONNX 3D ---
@@ -83,6 +90,28 @@ ONNX_MODELS: dict[str, dict] = {
         },
         "default": "centerpoint",
     },
+    "onnxlane": {
+        "choices": {
+            "ufldv2-culane": {
+                "role": "Làn đường (Ultra-Fast-Lane-Detection-v2, CULane / TuSimple)",
+                "url": "",                       # xuất từ repo cfzd/Ultra-Fast-Lane-Detection-v2 (deploy/pt2onnx.py)
+                "license": "MIT (code); dữ liệu CULane / TuSimple: chỉ nghiên cứu",
+                "note": "Điểm của tối đa 4 làn; backend vẽ thành dải mask rồi dựng polyline như vạch của SAM3.",
+            },
+        },
+        "default": "ufldv2-culane",
+    },
+    "gaze": {
+        "choices": {
+            "l2cs-gaze360": {
+                "role": "Hướng nhìn (L2CS-Net ResNet-50, Gaze360)",
+                "url": "",                       # file L2CSNet_gaze360.pkl tải từ trang của repo Ahmednull/L2CS-Net
+                "license": "MIT (code); dữ liệu Gaze360: chỉ nghiên cứu",
+                "note": "Thay góc đầu đo từ điểm mốc mặt bằng hướng nhìn của model.",
+            },
+        },
+        "default": "l2cs-gaze360",
+    },
 }
 # Nhãn COCO mà bộ dò 2D dùng cho job 3D (class_key của lidar -> id COCO). Lớp không có ở đây thì bỏ qua.
 COCO_FOR_3D = {"car": 2, "truck": 7, "bus": 5, "trailer": 7, "construction vehicle": 7,
@@ -104,10 +133,13 @@ def license_warning(kind: str, choice: str) -> str:
     return ""
 
 FILE_MODELS = ("face", "detector", "wholebody", "rtdetr")
-HF_MODELS = ("sam3", "vitpose", "reid", "depth")
-# model ONNX bạn tự chọn file (không tải qua bộ cài): bộ dò 2D thay RT-DETR, và CenterPoint LiDAR
-ONNX_FILE_KINDS = ("onnx2d", "onnx3d")
-ORDER = ("torch", "sam3", "vitpose", "face", "detector", "reid", "depth", "wholebody", "rtdetr")
+HF_MODELS = ("sam3", "vitpose", "reid", "depth", "siglip", "samhq", "semseg", "depthl")
+# model bạn tự chọn file (không tải qua bộ cài): bộ dò 2D thay RT-DETR, CenterPoint LiDAR, 0.9.17: UFLDv2, L2CS-Net
+PICK_SUFFIX = {"onnx2d": (".onnx",), "onnx3d": (".onnx",), "onnxlane": (".onnx",), "gaze": (".pkl", ".pth", ".pt")}
+ONNX_FILE_KINDS = tuple(PICK_SUFFIX)
+# biến môi trường backend đọc cho từng loại file chọn tay
+PICK_ENV = {"onnx2d": "SAM3_ONNX2D_PATH", "onnx3d": "SAM3_ONNX3D_PATH", "onnxlane": "SAM3_LANE_ONNX", "gaze": "SAM3_GAZE_MODEL"}
+ORDER = ("torch", "sam3", "vitpose", "face", "detector", "reid", "depth", "wholebody", "rtdetr", "siglip", "samhq", "semseg", "depthl")
 TORCH_EXTRACT = 2.1          # bản cài PyTorch chiếm khoảng 2 lần file tải về
 MIN_DRIVER = 528.0           # driver NVIDIA tối thiểu cho PyTorch CUDA 12 trên Windows
 
@@ -226,7 +258,7 @@ class Components:
             raise ValueError(f"loại model không hỗ trợ: {kind}")
         p = Path(path).expanduser()
         if not p.exists():
-            raise D.DownloadError(f"Không thấy file ONNX: {p}")
+            raise D.DownloadError(f"Không thấy file: {p}")
         out = {"path": str(p), "choice": choice or (ONNX_MODELS.get(kind) or {}).get("default"),
                "license": ((ONNX_MODELS.get(kind) or {}).get("choices", {}).get(choice or "", {}).get("license") or "chưa rõ")}
         self._save(kind, out)
@@ -329,7 +361,8 @@ class Components:
                 "reason": "tuỳ chọn cho job 3D: chọn file .onnx có sẵn ở trang Thành phần"}
 
     def _hf_folder(self, key: str) -> Path:
-        return {"sam3": self.paths.sam3, "reid": self.paths.reid, "depth": self.paths.depth}.get(key, self.paths.vitpose)
+        return {"sam3": self.paths.sam3, "reid": self.paths.reid, "depth": self.paths.depth, "siglip": self.paths.siglip,
+                "samhq": self.paths.samhq, "semseg": self.paths.semseg, "depthl": self.paths.depthl}.get(key, self.paths.vitpose)
 
     def _plan_hf(self, key, gpu, token, check_hash) -> dict:
         m = self.manifest["models"][key]
@@ -384,7 +417,7 @@ class Components:
     def install(self, key: str, *, gpu: Gpu, token: str = "", progress: Optional[Callable] = None, cancel=None) -> dict:
         progress = progress or (lambda **_: None)
         if key in ONNX_FILE_KINDS:
-            raise D.DownloadError(f"{COMPONENTS[key]['title']}: không tải qua bộ cài, chọn file .onnx ở trang Thành phần.")
+            raise D.DownloadError(f"{COMPONENTS[key]['title']}: không tải qua bộ cài, chọn file ở trang Thành phần.")
         if key == "torch":
             return self._install_torch(gpu, progress, cancel)
         if key in FILE_MODELS:
@@ -530,7 +563,7 @@ class Components:
         """Biến môi trường cho backend: chạy hoàn toàn offline, mọi model lấy từ thư mục dữ liệu."""
         p = self.paths
         # 0.9.7: model ONNX của job 3D bạn đã chọn (backend đọc SAM3_ONNX2D_PATH ở bước đối chiếu camera)
-        onnx = {f"SAM3_{k.upper()}_PATH": str(path) for k in ONNX_FILE_KINDS if (path := self.onnx_path(k)) is not None}
+        onnx = {PICK_ENV[k]: str(path) for k in ONNX_FILE_KINDS if (path := self.onnx_path(k)) is not None}
         if self.system:          # chạy từ mã nguồn: model lấy như bản cài tay (Hugging Face cache)
             return {"SAM3_PROFILES_DIR": str(p.profiles), "SAM3_LIBRARY_DIR": str(p.library), "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8",
                     **onnx}
@@ -542,7 +575,11 @@ class Components:
             "SAM3_FACE_MODEL": str(p.face),
             "SAM3_DETECTOR_BASE": str(p.detector),
             "SAM3_REID_MODEL": str(p.reid),
-            "SAM3_DEPTH_MODEL": str(p.depth),
+            # 0.9.17: có bản Large thì dùng bản Large (chính xác hơn, nặng hơn ~3 lần)
+            "SAM3_DEPTH_MODEL": str(p.depthl if self.installed("depthl") else p.depth),
+            "SAM3_SIGLIP_MODEL": str(p.siglip),
+            "SAM3_SAMHQ_MODEL": str(p.samhq),
+            "SAM3_SEMSEG_MODEL": str(p.semseg),
             "SAM3_WHOLEBODY_MODEL": str(p.wholebody),
             "SAM3_RTDETR_MODEL": str(p.rtdetr),
             "SAM3_PROFILES_DIR": str(p.profiles),
@@ -598,5 +635,5 @@ def human(n: Optional[float]) -> str:
     return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB"
 
 
-__all__ = ["COMPONENTS", "ONNX_MODELS", "ONNX_FILE_KINDS", "COCO_FOR_3D", "onnx_models", "license_warning",
+__all__ = ["COMPONENTS", "ONNX_MODELS", "ONNX_FILE_KINDS", "PICK_SUFFIX", "COCO_FOR_3D", "onnx_models", "license_warning",
            "Components", "Gpu", "detect_gpu", "seed_user_files", "human", "load_manifest"]
