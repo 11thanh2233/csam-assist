@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Label Assist 3D tools
 // @namespace    label-assist-3d-tools
-// @version      0.9.16
+// @version      0.9.17
 // @description  Công cụ cho job 3D: cỡ / màu điểm, vòng khoảng cách, khoá chọn, xoay cuboid, kéo cạnh, đặt xuống đất, copy sang frame khác.
 // @match        https://cvat.edufun.ai/*
 // @match        https://app.cvat.ai/*

@@ -3,6 +3,23 @@
 Mỗi bản một mục `## <bản>`. App hiện các mục này trong khung "Có gì mới" sau khi cập nhật, và bước build lấy đúng
 mục của bản đang phát hành làm ghi chú trên GitHub Releases.
 
+## 0.9.17 (2026-12-03)
+
+Công cụ 3D nằm trong panel, gỡ nhãn hàng loạt, thêm model tuỳ chọn cho thuộc tính, occluded, làn đường và 3D. Chi tiết ở
+`docs/CHECKLIST_0.9.17.md`. Các phần chạy model mới (SigLIP 2, SAM-HQ, Mask2Former, L2CS) chưa thử trên máy có GPU.
+
+- **App chỉ báo bản mới** khi có bản mới hơn bản đang cài mà bạn chưa bỏ qua; không có thì im lặng.
+- **Công cụ 3D trong panel** (tab Công cụ, Alt+M); hiệu chỉnh camera bằng tay (kéo hộp cho cuboid) hoặc tự động (ghép với
+  detector 2D); đọc file hiệu chỉnh KITTI / nuScenes.
+- **Gỡ nhãn / tag / track** theo frame, đoạn frame hoặc cả job; xem trước rồi mới xoá, Hoàn tác được.
+- **Tự học tốt hơn:** thuộc tính theo vật trông giống (DINOv2), tag theo frame trông giống (SigLIP 2), occluded theo ngưỡng
+  học từ nhãn bạn chốt; bảng tỉ lệ bạn sửa giá trị tool điền ở tab Bộ nhớ.
+- **Lan polygon / mask** của frame trước sang frame kế (luồng quang học + SAM3 tách lại), viền mịn SAM-HQ (tuỳ chọn).
+- **3D:** gộp nhiều frame theo ICP, CenterPoint nhiều sweep, occluded theo tia, cờ đầu xe ngược 180°.
+- **Làn đường:** UFLDv2 (file ONNX của bạn), Mask2Former Mapillary, model làn riêng của project, nắn cong + làm mượt.
+- Thành phần tuỳ chọn mới ở app: SigLIP 2, SAM-HQ, Mask2Former, Depth Anything V2 Large, UFLDv2, L2CS-Net (một số chỉ
+  dùng nghiên cứu).
+
 ## 0.9.16 (2026-12-01)
 
 Sửa theo phản hồi sau 0.9.15: hoàn tác cả tag, ghế tài xế, luật "không gán" đọc từ guideline, thêm công cụ 3D. Chi tiết ở

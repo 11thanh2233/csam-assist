@@ -3,6 +3,24 @@
 English version of `docs/CHANGELOG.md`: one `## <version>` section per release, same versions. The app shows these
 sections in the "What's new" box when the interface language is English, and the release notes on GitHub include both.
 
+## 0.9.17 (2026-12-03)
+
+3D tools inside the panel, bulk label removal, new optional models for attributes, occlusion, lanes and 3D. Details in
+`docs/CHECKLIST_0.9.17.md` (Vietnamese). The new model-backed parts (SigLIP 2, SAM-HQ, Mask2Former, L2CS) are not yet
+tested on a GPU machine.
+
+- **Update notice only** when a newer version than the installed one exists and you have not skipped it.
+- **3D tools inside the panel** (Tools tab, Alt+M); camera calibration by hand (drag boxes for cuboids) or automatic
+  (matched against the 2D detector); reads KITTI / nuScenes calibration files.
+- **Remove labels / tags / tracks** for a frame, a frame range or the whole job; preview before deleting, undoable.
+- **Better learning:** attributes from similar-looking objects (DINOv2), tags from similar-looking frames (SigLIP 2),
+  occluded threshold learned from your labels; a table of how often you correct each tool value (Memory tab).
+- **Propagate polygons / masks** from the previous frame (optical flow + SAM3 re-segment); finer edges with SAM-HQ (optional).
+- **3D:** multi-frame accumulation via ICP, multi-sweep CenterPoint, ray-cast occlusion, flag for 180° heading flips.
+- **Lanes:** UFLDv2 (your ONNX file), Mask2Former Mapillary, per-project lane model, curve fitting + smoothing.
+- New optional components in the app: SigLIP 2, SAM-HQ, Mask2Former, Depth Anything V2 Large, UFLDv2, L2CS-Net (some are
+  research-only licences).
+
 ## 0.9.16 (2026-12-01)
 
 Fixes from feedback after 0.9.15: undo also covers tags, driver seat, do-not-annotate rules read from the guideline, more 3D

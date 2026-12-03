@@ -1,4 +1,4 @@
-# Checklist 0.9.17 (dev, chưa phát hành)
+# Checklist 0.9.17 (phát hành 2026-12-03)
 
 Nguồn: plan sau 0.9.16 (kiểm bản mới, Công cụ 3D trong panel, gỡ nhãn, và các addon / model đọc ảnh, 3D, làn đường,
 thuộc tính, occluded). Không gồm model nhìn ảnh chạy trên máy (local VLM / LLM): để sau theo ý bạn.
